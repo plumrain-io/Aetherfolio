@@ -140,7 +140,7 @@ public sealed partial class LocalGameData
             || !AchievementProgressReader.IsPlayerLoaded((nint)NativePlayerState.StaticAddressPointers.pInstance))
             return false;
         var owner = player.ContentId;
-        if (!AchievementProgressReader.TryReadSample((nint)NativeAchievement.StaticAddressPointers.pInstance, out sample))
+        if (!AchievementProgressReader.TryReadSlot((nint)NativeAchievement.StaticAddressPointers.pInstance, out sample))
             return false;
         if (IsLoggedIn && player.ContentId == owner && IsRuntimeReady)
             return true;
@@ -150,35 +150,40 @@ public sealed partial class LocalGameData
 
     public unsafe AchievementProgressDispatch RequestAchievementProgress(uint id, out AchievementProgressSample? after, bool allowRequestedSlot = false)
     {
+        // 保留旧调用签名，但不允许任何调用覆盖游戏正在处理的请求。
+        _ = allowRequestedSlot;
         after = null;
         // 只接受Framework显式单项调用；宿主指纹、实际表ID、已加载角色及函数页均需通过。
-        if (!framework.IsInFrameworkUpdateThread || !IsNativeAchievementProgressCompatible || !IsLoggedIn || !IsRuntimeReady || id == 0
-            || !data.GetExcelSheet<AchievementSheet>().TryGetRow(id, out _))
+        if (!framework.IsInFrameworkUpdateThread || !IsNativeAchievementProgressCompatible || !IsLoggedIn || !IsRuntimeReady)
             return AchievementProgressDispatch.Unavailable;
+        if (id == 0 || !data.GetExcelSheet<AchievementSheet>().TryGetRow(id, out _))
+            return AchievementProgressDispatch.MissingRow;
         var owner = player.ContentId;
         var instance = (nint)NativeAchievement.StaticAddressPointers.pInstance;
         var playerState = (nint)NativePlayerState.StaticAddressPointers.pInstance;
         var function = (nint)NativeAchievement.MemberFunctionPointers.RequestAchievementProgress;
         if (owner == 0 || !AchievementProgressReader.IsPlayerLoaded(playerState)
-            || !NotebookAgentReader.Executable(function)
-            || !AchievementProgressReader.TryReadSample(instance, out var before))
+            || instance == 0 || !NotebookAgentReader.Executable(function))
             return AchievementProgressDispatch.Unavailable;
-        if (before.State == AchievementProgressState.Requested && !allowRequestedSlot)
+        if (!AchievementProgressReader.TryReadSlot(instance, out var before))
+            return AchievementProgressDispatch.UnstableSlot;
+        if (before.State == AchievementProgressState.Requested)
             return AchievementProgressDispatch.Busy;
         // 不跨帧保留指针。调用前核对同一角色、实例、函数与共享槽，已有请求不覆盖。
         if (!IsLoggedIn || !IsRuntimeReady || player.ContentId != owner
             || (nint)NativeAchievement.StaticAddressPointers.pInstance != instance
             || (nint)NativePlayerState.StaticAddressPointers.pInstance != playerState
             || (nint)NativeAchievement.MemberFunctionPointers.RequestAchievementProgress != function
-            || !AchievementProgressReader.IsPlayerLoaded(playerState) || !NotebookAgentReader.Executable(function)
-            || !AchievementProgressReader.TryReadSample(instance, out var check) || check != before)
+            || !AchievementProgressReader.IsPlayerLoaded(playerState) || !NotebookAgentReader.Executable(function))
             return AchievementProgressDispatch.Unavailable;
+        if (!AchievementProgressReader.TryReadSlot(instance, out var check) || check != before)
+            return AchievementProgressDispatch.UnstableSlot;
         achievementProgressReplies.Clear();
         ((NativeAchievement*)instance)->RequestAchievementProgress(id);
         // 尽早见证Requested转换；没有看到转换时不能把旧Loaded当成新回包。
         if (IsLoggedIn && IsRuntimeReady && player.ContentId == owner
             && (nint)NativeAchievement.StaticAddressPointers.pInstance == instance
-            && AchievementProgressReader.TryReadSample(instance, out var observed))
+            && AchievementProgressReader.TryReadSlot(instance, out var observed))
             after = observed;
         return AchievementProgressDispatch.Sent;
     }

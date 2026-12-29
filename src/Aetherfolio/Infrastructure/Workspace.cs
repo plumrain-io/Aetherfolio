@@ -165,6 +165,7 @@ public sealed partial class Workspace : IDisposable
         retainerInterlock = new(pluginInterface);
         Integrations = new(retainerInterlock, trace);
         partitions = new(pluginInterface.GetPluginConfigDirectory());
+        achievementCounterWriter = new(trace, "achievements.cache");
         LocalTableStates = new(Path.Combine(pluginInterface.GetPluginConfigDirectory(), "local-table-states.json"),
             error => Trace.Fault("ui.tables.preferences", error));
         StaticGameIndex = new(Path.Combine(pluginInterface.GetPluginConfigDirectory(), "static-index", "game-data.sqlite3"),
@@ -801,6 +802,7 @@ public sealed partial class Workspace : IDisposable
         Cleanup("goals.browse.dispose", DisposeRecipeBrowser);
         Cleanup("staticIndex.release", ResetRelatedRecipes);
         Cleanup("achievements.dispose", DisposeAchievements);
+        Cleanup("achievements.cache.dispose", achievementCounterWriter.Dispose);
         Cleanup("achievements.progressHook.dispose", Game.StopAchievementProgressHook);
         Cleanup("inventory.export.dispose", DisposeInventoryExport);
         Cleanup("background.stop", () => Trace.Event("background.stopped", $"drained={background.Stop(TimeSpan.FromMilliseconds(250))}"));

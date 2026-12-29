@@ -57,12 +57,22 @@ internal static class AchievementProgressReader
 
     public static bool TryReadSample(nint achievement, out AchievementProgressSample sample, GameMemoryCopy? copy = null)
     {
+        if (TryReadSlot(achievement, out sample, copy)
+            && (sample.State != AchievementProgressState.Loaded || sample.HasValidCounter))
+            return true;
+        sample = default;
+        return false;
+    }
+
+    // 已结束的请求可能没有计数（如 0/0）。槽状态用于调度，数值必须另行校验才能发布。
+    public static bool TryReadSlot(nint achievement, out AchievementProgressSample sample, GameMemoryCopy? copy = null)
+    {
         sample = default;
         if (achievement == 0 || !ProgressSlotLayoutVerified)
             return false;
         var address = checked(achievement + 0x230);
         if (!CheckedGameMemory.Read(address, out CounterSlot first, copy) || first.State is < 0 or > 2
-            || first.State == 2 && (first.Id == 0 || first.Maximum == 0 || first.Current > first.Maximum)
+            || first.State == 2 && first.Id == 0
             || !CheckedGameMemory.Read(address, out CounterSlot second, copy) || first != second)
             return false;
         sample = new((AchievementProgressState)first.State, first.Id, first.Current, first.Maximum);

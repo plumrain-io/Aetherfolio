@@ -133,7 +133,7 @@ internal static class AchievementRequestTests
                         else
                             state.Game.ProgressSample = new(AchievementProgressState.Loaded, sample.Id, sample.Current, sample.Maximum);
                         state.TickAchievements(now.AddSeconds(6));
-                        Check(state.AchievementRequestStatus == "achievement.progress.interrupted"
+                        Check(state.AchievementRequestStatus == (sample.Id == 1 ? "achievement.progress.invalid" : "achievement.progress.mismatch")
                             && state.CounterFor(1) is null && state.CounterFor(2) is null
                             && state.Game.ProgressRequests == 1);
                     }
@@ -326,9 +326,11 @@ internal static class AchievementRequestTests
                         state.Game.ProgressSample = new(AchievementProgressState.Loaded, 99, 1, 10);
                         state.TickAchievements(now.AddMilliseconds(50), NotebookActivity.Gathering);
                     }
-                    Check(state.Game.ProgressRequests == 1 && !state.AchievementCounterBatchInProgress
+                    if (busy)
+                        state.TickAchievements(now.AddSeconds(3), NotebookActivity.Gathering);
+                    Check(state.Game.ProgressRequests == (busy ? 2 : 1) && !state.AchievementCounterBatchInProgress
                         && state.CounterFor(1) is null && state.AchievementRequestStatus == (busy
-                            ? "achievement.progress.sharedBusy" : "achievement.progress.interrupted"));
+                            ? "achievement.progress.sharedBusy" : "achievement.progress.mismatch"));
                 }
                 finally
                 {
@@ -375,7 +377,7 @@ internal static class AchievementRequestTests
             }
         });
 
-        test("Achievement counter batch stops at shared conflicts and publishes only accepted values", () =>
+        test("Achievement counter batch isolates a foreign reply and publishes only accepted values", () =>
         {
             var state = new Workspace();
             var now = Now();
@@ -397,9 +399,13 @@ internal static class AchievementRequestTests
                 state.TickAchievements(now.AddMilliseconds(150));
                 state.Game.ProgressSample = new(AchievementProgressState.Loaded, 99, 1, 10);
                 state.TickAchievements(now.AddMilliseconds(200));
-                Check(!state.AchievementCounterBatchInProgress && state.AchievementRequestStatus == "achievement.progress.interrupted"
-                    && state.CounterFor(1)?.Current == 4 && state.CounterFor(2) is null && state.CounterFor(3) is null,
-                    $"foreign response stops batch; status={state.AchievementRequestStatus}; count1={state.CounterFor(1)?.Current}; count2={state.CounterFor(2)?.Current}; requests={state.Game.ProgressRequests}");
+                Check(state.AchievementCounterBatchInProgress && state.AchievementCounterBatchFailed == 1);
+                state.TickAchievements(now.AddMilliseconds(250));
+                state.Game.ProgressSample = new(AchievementProgressState.Loaded, 3, 5, 10);
+                state.TickAchievements(now.AddMilliseconds(300));
+                Check(!state.AchievementCounterBatchInProgress && state.AchievementRequestStatus == "achievement.progress.partial"
+                    && state.CounterFor(1)?.Current == 4 && state.CounterFor(2) is null && state.CounterFor(3)?.Current == 5
+                    && state.AchievementCounterBatchFailures[2] == "achievement.progress.mismatch");
             }
             finally
             {
@@ -507,7 +513,7 @@ internal static class AchievementRequestTests
                 state.TickAchievements(now.AddMilliseconds(50));
                 state.Game.ProgressSample = new(AchievementProgressState.Loaded, 2, 1, 10);
                 state.TickAchievements(now.AddMilliseconds(100));
-                Check(state.AchievementRequestStatus == "achievement.progress.interrupted" && state.CounterFor(2) is null);
+                Check(state.AchievementRequestStatus == "achievement.progress.mismatch" && state.CounterFor(2) is null);
 
                 var busy = Ready();
                 now = Now();
@@ -517,7 +523,9 @@ internal static class AchievementRequestTests
                     busy.TickAchievements(now);
                     busy.RequestAchievementCounter(1);
                     busy.TickAchievements(now);
-                    Check(busy.Game.ProgressRequests == 1 && busy.AchievementRequestStatus == "achievement.progress.sharedBusy");
+                    Check(busy.Game.ProgressRequests == 1 && busy.AchievementRequestStatus == "achievement.progress.waitingSlot");
+                    busy.TickAchievements(now.AddSeconds(2));
+                    Check(busy.HasDeferredAchievementCounters && busy.AchievementRequestStatus == "achievement.progress.sharedBusy");
                 }
                 finally
                 {

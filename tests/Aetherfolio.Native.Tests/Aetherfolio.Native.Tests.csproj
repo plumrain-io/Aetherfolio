@@ -40,7 +40,7 @@
     <Compile Include="../../src/Aetherfolio/UI/Components/OptionalNumberInput.cs" Link="OptionalNumberInput.cs" />
     <Compile Include="../../src/Aetherfolio/UI/Components/PolicyQuantityInput.cs" Link="PolicyQuantityInput.cs" />
     <Compile Include="../../src/Aetherfolio/Infrastructure/Localization/UiText.cs" Link="UiText.cs" />
-    <EmbeddedResource Include="../../src/Aetherfolio/Resources/*.json" LogicalName="Aetherfolio.Resources.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../src/Aetherfolio/Resources/*.json" Exclude="../../src/Aetherfolio/Resources/achievement-availability.json" LogicalName="Aetherfolio.Resources.%(Filename)%(Extension)" />
     <Compile Include="../../src/Aetherfolio/UI/Components/WorkspaceLayout.cs" Link="WorkspaceLayout.cs" />
     <Compile Include="../../src/Aetherfolio/UI/Components/ItemTablePresentation.cs" Link="ItemTablePresentation.cs" />
     <Compile Include="../../src/Aetherfolio/UI/Components/RetainerVentureLayout.cs" Link="RetainerVentureLayout.cs" />

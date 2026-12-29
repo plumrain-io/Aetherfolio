@@ -22,6 +22,7 @@
     <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Navigation/Workspace.Notebooks.cs" Link="Workspace.Notebooks.cs" />
     <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Achievements/Workspace.Achievements.cs" Link="Workspace.Achievements.cs" />
     <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Achievements/Workspace.AchievementRequests.cs" Link="Workspace.AchievementRequests.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Achievements/AchievementAvailabilityRulesData.cs" Link="AchievementAvailabilityRulesData.cs" />
     <Compile Include="../../src/Aetherfolio/Integrations/ItemInformationMenu.cs" Link="ItemInformationMenu.cs" />
     <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Recipes/Workspace.RecipeProgress.cs" Link="Workspace.RecipeProgress.cs" />
     <Compile Include="../../src/Aetherfolio/Infrastructure/Diagnostics/BackgroundWorkScope.cs" Link="BackgroundWorkScope.cs" />
@@ -29,7 +30,8 @@
     <Compile Include="../../src/Aetherfolio/Infrastructure/Diagnostics/ExceptionBoundary.cs" Link="ExceptionBoundary.cs" />
     <Compile Include="../../src/Aetherfolio/Infrastructure/Preferences/ShortcutCommands.cs" Link="ShortcutCommands.cs" />
     <Compile Include="../../src/Aetherfolio/Infrastructure/Localization/UiText.cs" Link="UiText.cs" />
-    <EmbeddedResource Include="../../src/Aetherfolio/Resources/*.json" LogicalName="Aetherfolio.Resources.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../src/Aetherfolio/Resources/*.json" Exclude="../../src/Aetherfolio/Resources/achievement-availability.json" LogicalName="Aetherfolio.Resources.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../src/Aetherfolio/Resources/achievement-availability.json" LogicalName="Aetherfolio.Achievements.achievement-availability.json" />
     <Compile Include="../../src/Aetherfolio/Infrastructure/Localization/MaterialSourceText.cs" Link="MaterialSourceText.cs" />
     <Compile Include="../../src/Aetherfolio/Infrastructure/Knowledge/VendorLocationRows.cs" Link="VendorLocationRows.cs" />
     <Compile Include="../../src/Aetherfolio/Infrastructure/Localization/GatheringScheduleText.cs" Link="GatheringScheduleText.cs" />

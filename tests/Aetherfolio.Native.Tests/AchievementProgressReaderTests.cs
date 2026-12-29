@@ -112,6 +112,28 @@ internal static class AchievementProgressReaderTests
                 NativeMemory.Free((void*)buffer);
             }
         });
+        test("A stable completed 0/0 slot permits the next preflight without publishing a counter", () =>
+        {
+            var buffer = (nint)NativeMemory.AllocZeroed(0x848);
+            try
+            {
+                Marshal.WriteInt32(buffer, 0x230, 2);
+                Marshal.WriteInt32(buffer, 0x234, 126);
+                Check(AchievementProgressReader.TryReadSlot(buffer, out var sample, Copy)
+                    && sample.State == AchievementProgressState.Loaded && !sample.HasValidCounter);
+                Check(!AchievementProgressReader.TryReadSample(buffer, out _, Copy));
+                Check(!AchievementProgressReader.TryRead(buffer, DateTimeOffset.UtcNow, out _, out _, Copy));
+                Marshal.WriteInt32(buffer, 0x230, 1);
+                Check(AchievementProgressReader.TryReadSlot(buffer, out sample, Copy)
+                    && sample.State == AchievementProgressState.Requested);
+                Marshal.WriteInt32(buffer, 0x230, 3);
+                Check(!AchievementProgressReader.TryReadSlot(buffer, out _, Copy));
+            }
+            finally
+            {
+                NativeMemory.Free((void*)buffer);
+            }
+        });
         test("Achievement progress reader exposes stable requested state but never accepts malformed states", () =>
         {
             var buffer = (nint)NativeMemory.AllocZeroed(0x848);

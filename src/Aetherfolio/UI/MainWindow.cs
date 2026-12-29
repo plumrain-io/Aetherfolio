@@ -472,6 +472,7 @@ public sealed partial class MainWindow : WorkspaceWindow, IDisposable
                 case WorkspacePage.Achievements:
                     if (Button("achievement.refresh", "page.refresh.achievements", true))
                     {
+                        achievementFeedback = null;
                         selectedAchievement = null;
                         state.RefreshAchievements();
                     }

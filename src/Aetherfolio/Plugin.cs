@@ -39,7 +39,7 @@ public sealed class Plugin : IDalamudPlugin
         this.chat = chat;
         trace = new(log);
         actionFeedback = new(notifications);
-        using var operation = trace.Start("plugin.initialize", "version=0.1.0 api=15");
+        using var operation = trace.Start("plugin.initialize", "version=0.1.1 api=15");
         try
         {
             workspace = new(pluginInterface, data, player, client, inventory, unlocks, framework, trace, gameGui, interop, chat, conditions);

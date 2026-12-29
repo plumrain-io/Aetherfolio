@@ -8,17 +8,19 @@ public sealed partial class Workspace
     private const string AchievementProgressTransitionPause = "achievement.progress.pausedTransition";
     private sealed record AchievementRequest(uint Id, long Scope, bool Dispatched = false,
         bool WitnessedRequested = false, DateTimeOffset Deadline = default,
-        bool CrossedTransition = false, bool RecoveryUsed = false, DateTimeOffset? ResetObservedAt = null);
+        DateTimeOffset DispatchAfter = default, bool CrossedTransition = false, bool RecoveryUsed = false, DateTimeOffset? ResetObservedAt = null);
     private AchievementRequest? achievementRequest;
     private readonly Queue<uint> achievementRequestQueue = new();
+    private uint[] deferredAchievementIds = [];
     private bool achievementCounterBatchActive;
     private bool achievementCounterBatchPaused;
     private DateTimeOffset? achievementCounterPauseStarted;
     private long achievementCounterBatchScope;
     private ulong? achievementCounterBatchOwner, achievementTransitionOwner;
     private Dictionary<uint, AchievementCounter>? achievementCounterDraft;
-    private int achievementCounterBatchProcessed, achievementCounterBatchTotal;
-    // 刷新/离页不重置节流时间，不能借此重复下发；只保留常数规模托管状态。
+    private int achievementCounterBatchTotal, achievementCounterBatchSkipped, achievementCounterBatchSucceeded;
+    private readonly Dictionary<uint, string> achievementCounterBatchFailures = new();
+    // 回复轮询不增加原生请求次数。
     private DateTimeOffset nextAchievementResponsePoll;
     private string? achievementRequestBlock = "achievement.progress.unavailable";
     public uint AchievementRequestId
@@ -28,15 +30,27 @@ public sealed partial class Workspace
     public string AchievementRequestStatus { get; private set; } = "achievement.progress.idle";
     public bool AchievementCounterBatchInProgress => achievementCounterBatchActive;
     public bool AchievementCounterBatchPaused => achievementCounterBatchPaused;
-    public int AchievementCounterBatchProcessed => achievementCounterBatchProcessed;
+    public int AchievementCounterBatchProcessed => AchievementCounterBatchSucceeded + AchievementCounterBatchFailed + AchievementCounterBatchSkipped;
     public int AchievementCounterBatchTotal => achievementCounterBatchTotal;
-    public int AchievementCounterBatchRemaining => Math.Max(0, achievementCounterBatchTotal - achievementCounterBatchProcessed);
+    public int AchievementCounterBatchRemaining => Math.Max(0, achievementCounterBatchTotal - AchievementCounterBatchProcessed);
+    public int AchievementCounterBatchSkipped => achievementCounterBatchSkipped;
+    public int AchievementCounterBatchSucceeded => achievementCounterBatchSucceeded;
+    public int AchievementCounterBatchFailed => achievementCounterBatchFailures.Count;
+    public int AchievementCounterBatchNotExecuted => AchievementCounterBatchInProgress ? 0 : AchievementCounterBatchRemaining;
+    public IReadOnlyDictionary<uint, string> AchievementCounterBatchFailures => achievementCounterBatchFailures;
+    // 按完整目录补齐名称，不依赖当前表格的筛选、排序或可见行。
+    public (uint Id, string Name, string Reason)[] GetAchievementFailureDetails()
+        => achievementCounterBatchActive || achievementCounterBatchFailures.Count == 0 ? []
+            : achievementCatalog.Where(row => achievementCounterBatchFailures.ContainsKey(row.Id))
+            .Select(row => (row.Id, row.Name, achievementCounterBatchFailures[row.Id])).ToArray();
+
     public string? AchievementCounterRequestBlock
         => !achievementsActive || disposed || updatesPaused || InventoryCacheResetBusy
             || session.ConfirmedOwner is null || !Game.IsNativeAchievementProgressCompatible || !Game.IsLoggedIn ? "achievement.progress.unavailable"
         : achievementProgressFaulted ? "achievement.progress.failed"
         : achievementCounterBatchPaused ? AchievementProgressTransitionPause
         : !session.CanRead || !Game.IsRuntimeReady ? "achievement.progress.unavailable"
+        : achievementHistoryTask is not null ? "common.loading"
         : achievementRequestBlock;
     public string? AchievementCounterBatchRequestBlock
         => AchievementCounterRequestBlock
@@ -52,8 +66,14 @@ public sealed partial class Workspace
 
     public string AchievementRequestStatusFor(uint id)
     {
-        if (AchievementRequestId == id && AchievementRequestStatus != "achievement.progress.idle")
+        if (achievementCounterBatchFailures.TryGetValue(id, out var reason))
+            return reason;
+        if (AchievementRequestId == id && HasDeferredAchievementCounters)
+            return "achievement.progress.resumeLater";
+        if (AchievementRequestId == id && (AchievementCounterBatchInProgress || AchievementCounterBatchTotal == 1))
             return AchievementRequestStatus;
+        if (CounterFor(id) is not null)
+            return "achievement.progress.known";
         return AchievementRequestBlock(id) ?? "achievement.progress.idle";
     }
     public string? AchievementRequestBlock(uint id)
@@ -82,11 +102,37 @@ public sealed partial class Workspace
         return true;
     }
 
-    private void StartAchievementCounterBatch(IReadOnlyList<uint> ids)
+    private bool CanResumeAchievementCounters => !AchievementBusy && AchievementError is null
+        && AchievementCounterRequestBlock is null && achievementCounterBatchScope == PersonalScopeRevision
+        && achievementCounterBatchOwner == session.ConfirmedOwner;
+    public bool CanRetryFailedAchievementCounters => CanResumeAchievementCounters
+        && achievementCounterBatchFailures.Count > 0 && deferredAchievementIds.Length == 0;
+    public bool HasDeferredAchievementCounters => deferredAchievementIds.Length > 0;
+    public bool CanContinueAchievementCounters => CanResumeAchievementCounters && HasDeferredAchievementCounters;
+
+    public void ContinueAchievementCounters()
+    {
+        if (CanContinueAchievementCounters)
+            StartAchievementCounterBatch(deferredAchievementIds, resume: true);
+    }
+
+    public bool RetryFailedAchievementCounters()
+    {
+        if (!CanRetryFailedAchievementCounters)
+            return false;
+        var ids = achievementCounterBatchFailures.Keys.Where(achievementIds.Contains).ToArray();
+        if (ids.Length == 0)
+            return false;
+        StartAchievementCounterBatch(ids);
+        return true;
+    }
+
+    private void StartAchievementCounterBatch(IReadOnlyList<uint> ids, bool resume = false)
     {
         if (ids.Count == 0)
             return;
         achievementRequestQueue.Clear();
+        deferredAchievementIds = [];
         foreach (var id in ids)
             achievementRequestQueue.Enqueue(id);
         achievementCounterBatchActive = true;
@@ -95,8 +141,13 @@ public sealed partial class Workspace
         achievementCounterBatchScope = PersonalScopeRevision;
         achievementCounterBatchOwner = session.ConfirmedOwner;
         achievementCounterDraft = new Dictionary<uint, AchievementCounter>();
-        achievementCounterBatchProcessed = 0;
-        achievementCounterBatchTotal = achievementRequestQueue.Count;
+        if (!resume)
+        {
+            achievementCounterBatchSkipped = 0;
+            achievementCounterBatchSucceeded = 0;
+            achievementCounterBatchFailures.Clear();
+            achievementCounterBatchTotal = achievementRequestQueue.Count;
+        }
         AchievementRequestId = achievementRequestQueue.Peek();
         AchievementRequestStatus = "achievement.progress.queued";
         Trace.Event("achievements.progress.batchQueued", $"rows={achievementCounterBatchTotal}");
@@ -111,38 +162,95 @@ public sealed partial class Workspace
 
     private void ClearAchievementRequest()
     {
-        if (achievementCounterBatchActive || achievementRequest is not null)
-            Game.StopAchievementProgressHook();
+        if (achievementCounterBatchActive)
+            CompleteAchievementCounterBatch("achievement.progress.interrupted", "reset");
         achievementRequest = null;
         AchievementRequestId = 0;
+        deferredAchievementIds = [];
         achievementRequestQueue.Clear();
         achievementCounterBatchActive = false;
         achievementCounterDraft = null;
         achievementCounterBatchPaused = false;
         achievementCounterPauseStarted = null;
         achievementCounterBatchOwner = achievementTransitionOwner = null;
-        achievementCounterBatchProcessed = achievementCounterBatchTotal = 0;
+        achievementCounterBatchTotal = 0;
+        achievementCounterBatchSkipped = 0;
+        achievementCounterBatchSucceeded = 0;
+        achievementCounterBatchFailures.Clear();
         AchievementRequestStatus = "achievement.progress.idle";
         achievementRequestBlock = "achievement.progress.unavailable";
     }
 
     private void CompleteAchievementCounterBatch(string status, string? reason = null)
     {
+        if (status == "achievement.progress.received")
+        {
+            achievementCounterBatchFailures.Clear();
+            deferredAchievementIds = [];
+        }
+        // 已派发但被取消的项属于跳过；尚未派发的项计入未执行。
+        if (status == "achievement.progress.sharedBusy" && achievementRequest is { Dispatched: false } waiting)
+            deferredAchievementIds = [waiting.Id, .. achievementRequestQueue];
+        else if (achievementRequest is { Dispatched: true })
+            achievementCounterBatchSkipped++;
         achievementRequest = null;
         achievementRequestQueue.Clear();
-        // 单次替换冻结快照，UI不会读到逐行写入的中间批次状态。
-        if (achievementCounterDraft is { Count: > 0 } draft && achievementCounterBatchScope == PersonalScopeRevision
-            && Game.IsLoggedIn && achievementCounterBatchOwner == session.ConfirmedOwner)
-            PublishAchievementCounters(draft);
-        achievementCounterDraft = null;
         achievementCounterBatchActive = false;
         achievementCounterBatchPaused = false;
         achievementCounterPauseStarted = null;
-        achievementCounterBatchOwner = null;
         AchievementRequestStatus = status;
         Game.StopAchievementProgressHook();
         previousAchievementCounterSlot = null;
-        Trace.Event("achievements.progress.batchComplete", $"rows={achievementCounterBatchProcessed};total={achievementCounterBatchTotal};status={status};reason={reason ?? status}");
+
+        var draft = achievementCounterDraft;
+        achievementCounterDraft = null;
+        if (draft is { Count: > 0 })
+        {
+            // 写入目标在采集前绑定，换角后不向新角色的界面发布旧结果。
+            SaveAchievementCounters(draft);
+            if (achievementCounterBatchScope == PersonalScopeRevision && Game.IsLoggedIn
+                && achievementCounterBatchOwner == session.ConfirmedOwner)
+                PublishAchievementCounters(draft);
+        }
+        Trace.Event("achievements.progress.batchComplete",
+            $"total={AchievementCounterBatchTotal};succeeded={AchievementCounterBatchSucceeded};failed={AchievementCounterBatchFailed};" +
+            $"skipped={AchievementCounterBatchSkipped};notExecuted={AchievementCounterBatchNotExecuted};status={status};reason={reason ?? status}");
+    }
+
+    private void FinishAchievementItem(AchievementRequest request, string? failure = null, bool skipped = false)
+    {
+        if (skipped)
+            achievementCounterBatchSkipped++;
+        else if (failure is not null)
+        {
+            achievementCounterBatchFailures[request.Id] = failure;
+            Trace.Event("achievements.progress.itemFailed", $"achievementId={request.Id};reason={failure}");
+        }
+        else
+            achievementCounterBatchSucceeded++;
+
+        achievementRequest = null;
+        if (achievementRequestQueue.Count != 0)
+        {
+            AchievementRequestStatus = "achievement.progress.queued";
+            return;
+        }
+        var status = AchievementCounterBatchTotal == 1 && failure is not null ? failure
+            : AchievementCounterBatchFailed > 0 || AchievementCounterBatchSkipped > 0
+                ? "achievement.progress.partial" : "achievement.progress.received";
+        CompleteAchievementCounterBatch(status);
+    }
+
+    private void AcceptAchievementReply(AchievementRequest request, AchievementProgressSample sample, DateTimeOffset now)
+    {
+        if (sample.Id != request.Id || !sample.HasValidCounter)
+        {
+            var reason = sample.Id != request.Id ? "achievement.progress.mismatch" : "achievement.progress.invalid";
+            FinishAchievementItem(request, reason);
+            return;
+        }
+        achievementCounterDraft![request.Id] = new(sample.Current, sample.Maximum, now);
+        FinishAchievementItem(request);
     }
 
     private void PauseAchievementCounterBatch(DateTimeOffset now)
@@ -158,7 +266,7 @@ public sealed partial class Workspace
                 ResetObservedAt = null
             };
         AchievementRequestStatus = AchievementProgressTransitionPause;
-        Trace.Event("achievements.progress.batchPaused", $"rows={achievementCounterBatchProcessed};total={achievementCounterBatchTotal};reason=transition");
+        Trace.Event("achievements.progress.batchPaused", $"rows={AchievementCounterBatchProcessed};total={achievementCounterBatchTotal};reason=transition");
     }
 
     private void ResumeAchievementCounterBatch(DateTimeOffset now)
@@ -168,10 +276,11 @@ public sealed partial class Workspace
         if (achievementCounterPauseStarted is { } start && now > start)
         {
             var elapsed = now - start;
-            if (achievementRequest is { Dispatched: true } request)
+            if (achievementRequest is { } request && request.Deadline != default)
                 achievementRequest = request with
                 {
-                    Deadline = request.Deadline + elapsed
+                    Deadline = request.Deadline + elapsed,
+                    DispatchAfter = request.DispatchAfter == default ? default : request.DispatchAfter + elapsed
                 };
         }
         // 恢复当帧即可接收暂停期间到达的回包，不额外等待暂停前的轮询间隔。
@@ -180,7 +289,7 @@ public sealed partial class Workspace
         achievementCounterPauseStarted = null;
         AchievementRequestStatus = achievementRequest is { Dispatched: true }
             ? "achievement.progress.waiting" : "achievement.progress.queued";
-        Trace.Event("achievements.progress.batchResumed", $"rows={achievementCounterBatchProcessed};total={achievementCounterBatchTotal}");
+        Trace.Event("achievements.progress.batchResumed", $"rows={AchievementCounterBatchProcessed};total={achievementCounterBatchTotal}");
     }
 
     // UI只提交查询范围；Framework串行请求共享槽，UI不在逐行绘制时发出请求。
@@ -222,6 +331,8 @@ public sealed partial class Workspace
 
         // 制作、采集/钓鱼、施法、战斗和普通占用均不冲突；共享槽仍由本批次独占调度。
         achievementRequestBlock = !session.CanRead || !Game.IsRuntimeReady ? "achievement.progress.unavailable" : null;
+        if (!AchievementCounterBatchInProgress)
+            return;
         if (achievementRequest is null && achievementRequestQueue.Count > 0)
         {
             var id = achievementRequestQueue.Dequeue();
@@ -243,17 +354,45 @@ public sealed partial class Workspace
         }
         if (!request.Dispatched)
         {
+            if (now < request.DispatchAfter)
+                return;
             if (request.RecoveryUsed && now >= request.Deadline)
             {
-                CompleteAchievementCounterBatch("achievement.progress.timeout");
+                FinishAchievementItem(request, "achievement.progress.timeout");
                 return;
             }
             Game.TryStartAchievementProgressHook(Game.EnqueueAchievementProgress);
             var result = Game.RequestAchievementProgress(request.Id, out var after);
+            if (result == AchievementProgressDispatch.Unavailable)
+            {
+                CompleteAchievementCounterBatch("achievement.progress.unavailable", "hostUnavailable");
+                return;
+            }
+            if (result == AchievementProgressDispatch.MissingRow)
+            {
+                FinishAchievementItem(request, "achievement.progress.missing", skipped: true);
+                return;
+            }
             if (result != AchievementProgressDispatch.Sent)
             {
-                CompleteAchievementCounterBatch(result == AchievementProgressDispatch.Busy
-                    ? "achievement.progress.sharedBusy" : "achievement.progress.unavailable");
+                // 未发送请求时才允许有限等待；不覆盖忙槽、不重放已发送的请求。
+                if (!request.RecoveryUsed
+                    && (request.Deadline == default || now < request.Deadline))
+                {
+                    AchievementRequestStatus = result == AchievementProgressDispatch.Busy
+                        ? "achievement.progress.waitingSlot" : "achievement.progress.checkingSlot";
+                    achievementRequest = request with
+                    {
+                        Deadline = request.Deadline == default ? now.AddSeconds(2) : request.Deadline,
+                        DispatchAfter = now.AddMilliseconds(250)
+                    };
+                    return;
+                }
+                if (result == AchievementProgressDispatch.Busy && !request.RecoveryUsed)
+                    CompleteAchievementCounterBatch("achievement.progress.sharedBusy");
+                else
+                    FinishAchievementItem(request, result == AchievementProgressDispatch.Busy
+                        ? "achievement.progress.sharedBusy" : "achievement.progress.unstable");
                 return;
             }
             achievementRequest = request with
@@ -270,26 +409,17 @@ public sealed partial class Workspace
         // Framework下一帧可能已晚于截止时间，但回复早已到达；先消费受检回包再判超时。
         ReceiveAchievementProgress(request, now);
         if (achievementRequest is { Dispatched: true } pending && now >= pending.Deadline)
-            CompleteAchievementCounterBatch("achievement.progress.timeout");
+            FinishAchievementItem(pending, "achievement.progress.timeout");
     }
 
     private void ReceiveAchievementProgress(AchievementRequest request, DateTimeOffset now)
     {
-        if (Game.TryDequeueAchievementProgress(out var hooked))
+        // 只消费匹配的回包；如同一帧已有正确回复，不因队首的无关回复丢掉它。
+        for (var i = 0; i < 16 && Game.TryDequeueAchievementProgress(out var hooked); i++)
         {
-            if (hooked.Id != request.Id || hooked.Maximum == 0 || hooked.Current > hooked.Maximum)
-            {
-                CompleteAchievementCounterBatch("achievement.progress.interrupted", "callbackMismatch");
-                return;
-            }
-            achievementCounterDraft ??= new Dictionary<uint, AchievementCounter>();
-            achievementCounterDraft[request.Id] = new(hooked.Current, hooked.Maximum, now);
-            achievementCounterBatchProcessed++;
-            achievementRequest = null;
-            AchievementRequestStatus = "achievement.progress.waiting";
-            previousAchievementCounterSlot = (hooked.Id, hooked.Current, hooked.Maximum);
-            if (achievementRequestQueue.Count == 0)
-                CompleteAchievementCounterBatch("achievement.progress.received");
+            if (hooked.Id != request.Id && AchievementCounterBatchTotal > 1)
+                continue;
+            AcceptAchievementReply(request, hooked, now);
             return;
         }
         // 到期时也核对一次共享槽，不能因50ms轮询节流丢掉已完成的结果。
@@ -337,18 +467,6 @@ public sealed partial class Workspace
         }
         if (sample.State != AchievementProgressState.Loaded || !request.WitnessedRequested)
             return;
-        if (sample.Id != request.Id || sample.Maximum == 0 || sample.Current > sample.Maximum)
-        {
-            CompleteAchievementCounterBatch("achievement.progress.interrupted", "sharedSlotMismatch");
-            return;
-        }
-        achievementCounterDraft ??= new Dictionary<uint, AchievementCounter>();
-        achievementCounterDraft[request.Id] = new(sample.Current, sample.Maximum, now);
-        achievementCounterBatchProcessed++;
-        achievementRequest = null;
-        AchievementRequestStatus = "achievement.progress.waiting";
-        previousAchievementCounterSlot = (sample.Id, sample.Current, sample.Maximum);
-        if (achievementRequestQueue.Count == 0)
-            CompleteAchievementCounterBatch("achievement.progress.received");
+        AcceptAchievementReply(request, sample, now);
     }
 }

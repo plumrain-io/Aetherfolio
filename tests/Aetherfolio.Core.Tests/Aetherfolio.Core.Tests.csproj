@@ -9,7 +9,7 @@
     <Compile Include="../../src/Aetherfolio/Infrastructure/Localization/UiText.cs" Link="UiText.cs" />
     <Compile Include="../../src/Aetherfolio/Infrastructure/ItemTooltipContentSnapshot.cs" Link="ItemTooltipContentSnapshot.cs" />
     <Compile Include="../../src/Aetherfolio/Infrastructure/ItemFirstCraftTooltip.cs" Link="ItemFirstCraftTooltip.cs" />
-    <EmbeddedResource Include="../../src/Aetherfolio/Resources/*.json" LogicalName="Aetherfolio.Resources.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../src/Aetherfolio/Resources/*.json" Exclude="../../src/Aetherfolio/Resources/achievement-availability.json" LogicalName="Aetherfolio.Resources.%(Filename)%(Extension)" />
     <ProjectReference Include="../../src/Aetherfolio.Core/Aetherfolio.Core.csproj" />
   </ItemGroup>
 </Project>

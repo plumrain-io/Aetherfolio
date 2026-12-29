@@ -16,12 +16,16 @@ public sealed partial class MainWindow
     private uint? achievementKind, achievementCategory;
     private uint? achievementRewardItemId;
     private AchievementCompletion? achievementStatus;
-    private bool achievementRegex = true, achievementUiInitialized, achievementUiDirty;
+    private bool achievementRegex = true, achievementHideUnavailableAndLegacy = true, achievementUiInitialized, achievementUiDirty;
     private DateTimeOffset achievementUiDue;
     private readonly LocalTableState achievementTable;
+    private (uint Id, string Name, string Reason)[] achievementFailureRows = [];
+    private (string Key, string? FilePath)? achievementFeedback;
 
     private void ResetAchievementUi()
     {
+        achievementFeedback = null;
+        achievementFailureRows = [];
         achievementProjection.Release();
         selectedAchievement = null;
         suspendedAchievementId = null;
@@ -31,6 +35,8 @@ public sealed partial class MainWindow
 
     private void SuspendAchievementUi()
     {
+        achievementFeedback = null;
+        achievementFailureRows = [];
         achievementProjection.Release();
         // 关窗只保留选择键，不能让详情引用继续持有已释放目录的行。
         suspendedAchievementId = selectedAchievement?.Id ?? suspendedAchievementId;
@@ -48,6 +54,7 @@ public sealed partial class MainWindow
             achievementCategory = query.Category;
             achievementStatus = query.Completion;
             achievementRegex = query.UseRegex;
+            achievementHideUnavailableAndLegacy = query.HideUnavailableAndLegacy;
             achievementRewardItemId = query.RewardItemId;
             suspendedAchievementId = state.NotebookViews.SelectedAchievementId;
         }
@@ -120,8 +127,26 @@ public sealed partial class MainWindow
                 ImGui.EndTable();
             }
         }
+        if (ImGui.Checkbox(Label("achievement.hideUnavailableAndLegacy", "achievement.hideUnavailableAndLegacy"),
+            ref achievementHideUnavailableAndLegacy))
+        {
+            changed = true;
+            if (achievementHideUnavailableAndLegacy)
+            {
+                if (achievementKind is { } kind && state.IsAchievementKindExcluded(kind))
+                {
+                    achievementKind = null;
+                    achievementCategory = null;
+                }
+                else if (achievementCategory is { } category && state.IsAchievementCategoryExcluded(category))
+                    achievementCategory = null;
+            }
+        }
+        if (ImGui.IsItemHovered())
+            Theme.Tooltip(T("achievement.hideUnavailableAndLegacyHint"));
         if (changed)
         {
+            achievementFeedback = null;
             suspendedAchievementId = null;
             state.SelectAchievementView(null);
             state.CancelAchievementCounterBatch();
@@ -133,64 +158,190 @@ public sealed partial class MainWindow
         {
             achievementUiDirty = false;
             state.BrowseAchievements(new(achievementSearch, achievementKind, achievementCategory, achievementStatus, achievementRegex,
-                achievementRewardItemId));
+                achievementRewardItemId, achievementHideUnavailableAndLegacy));
         }
-        ImGui.BeginDisabled(achievementUiDirty || state.AchievementBusy || state.AchievementError is not null);
-        try
-        {
-            if (Button("achievement.copyCsv", "achievement.copy.csv"))
-                CopyAchievementExport(true);
-            ImGui.SameLine();
-            if (Button("achievement.copyJson", "achievement.copy.json"))
-                CopyAchievementExport(false);
-        }
-        finally
-        {
-            ImGui.EndDisabled();
-        }
-        ImGui.SameLine();
+        DrawAchievementActions();
+        DrawAchievementStatus();
+        if (state.AchievementCacheUnavailable)
+            Theme.Wrapped(T("achievement.counterBatch.cacheUnavailable"), color: Theme.Error);
+        DrawAchievementWorkspace();
+    }
+
+    private void DrawAchievementActions()
+    {
         if (state.AchievementCounterBatchInProgress)
         {
-            ImGui.TextColored(Theme.Accent, T("achievement.counterBatch.progress", new
-            {
-                count = state.AchievementCounterBatchProcessed,
-                total = state.AchievementCounterBatchTotal,
-                remaining = state.AchievementCounterBatchRemaining
-            }));
-            ImGui.SameLine();
-            if (Button("achievement.counterBatch.cancel", "achievement.counterBatch.cancel"))
+            using var style = Theme.Button(false);
+            var width = ImGui.CalcTextSize(T("achievement.counterBatch.fetch")).X + ImGui.GetStyle().FramePadding.X * 2;
+            if (ImGui.Button(Label("achievement.counterBatch.cancel", "achievement.counterBatch.cancel"), new Vector2(width, 0)))
                 state.CancelAchievementCounterBatch();
         }
         else
         {
             var blocked = achievementUiDirty ? "common.loading" : state.AchievementCounterBatchRequestBlock;
-            ImGui.BeginDisabled(blocked is not null);
-            try
-            {
-                if (Button("achievement.counterBatch.fetch", "achievement.counterBatch.fetch"))
-                    state.RequestAchievementCounters(state.AchievementResults.Rows.Select(x => x.Id));
-            }
-            finally
-            {
-                ImGui.EndDisabled();
-            }
-            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                Theme.Tooltip(T(blocked ?? "achievement.counterBatch.hint"));
+            if (AchievementAction("achievement.counterBatch.fetch", blocked is null, blocked ?? "achievement.counterBatch.hint"))
+                state.RequestAchievementCounters(state.AchievementResults.Rows.Select(x => x.Id));
         }
-        var requestFailed = !state.AchievementCounterBatchInProgress && state.AchievementRequestStatus is
-            "achievement.progress.unavailable"
-            or "achievement.progress.sharedBusy" or "achievement.progress.interrupted"
-            or "achievement.progress.timeout" or "achievement.progress.failed";
+        DrawAchievementExportButtons();
+
+        const string detailsKey = "achievement.counterBatch.viewFailures";
+        const string retryKey = "achievement.counterBatch.retryFailed";
+        var detailsWidth = ImGui.CalcTextSize(T(detailsKey)).X + ImGui.GetStyle().FramePadding.X * 2 + ImGui.GetStyle().ItemSpacing.X;
+        ActionFlow.Next(T(retryKey), detailsWidth);
+        if (AchievementAction(retryKey, !achievementUiDirty && state.CanRetryFailedAchievementCounters,
+            state.HasDeferredAchievementCounters ? "achievement.progress.resumeLater" : "achievement.counterBatch.retryFailedHint"))
+            state.RetryFailedAchievementCounters();
+
+        ActionFlow.Next(T(detailsKey));
+        var canView = !achievementUiDirty && !state.AchievementCounterBatchInProgress && state.AchievementCounterBatchFailed > 0;
+        if (AchievementAction(detailsKey, canView))
+        {
+            achievementFailureRows = state.GetAchievementFailureDetails();
+            ImGui.OpenPopup("achievement.failures");
+        }
+        if (canView)
+            DrawAchievementFailures();
+        else
+            achievementFailureRows = [];
+
+        if (state.HasDeferredAchievementCounters)
+        {
+            const string resumeKey = "achievement.counterBatch.resume";
+            ActionFlow.Next(T(resumeKey));
+            if (AchievementAction(resumeKey, !achievementUiDirty && state.CanContinueAchievementCounters, "achievement.counterBatch.resumeHint"))
+                state.ContinueAchievementCounters();
+        }
+    }
+
+    private bool AchievementAction(string key, bool enabled, string? hint = null)
+    {
+        ImGui.BeginDisabled(!enabled);
+        bool clicked;
+        try
+        {
+            clicked = Button(key, key);
+        }
+        finally
+        {
+            ImGui.EndDisabled();
+        }
+        if (hint is not null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+            Theme.Tooltip(T(hint));
+        return clicked;
+    }
+
+    private void DrawAchievementStatus()
+    {
+        var running = state.AchievementCounterBatchInProgress;
+        if (state.TryTakeAchievementFile(out var path))
+            achievementFeedback = path is null ? ("achievement.export.failed", null) : ("achievement.export.saved", path);
+        if (running)
+            achievementFeedback = null;
+        var finished = !running && state.AchievementCounterBatchTotal > 0;
+        var warning = finished && state.AchievementRequestStatus != "achievement.progress.received";
+        var waitingForGame = state.AchievementRequestStatus is "achievement.progress.waitingSlot" or "achievement.progress.checkingSlot";
         var message = state.AchievementError is { } error ? T(error)
             : state.AchievementCounterBatchPaused ? T("achievement.progress.pausedTransition")
-            : requestFailed ? T(state.AchievementRequestStatus)
+            : waitingForGame ? T(state.AchievementRequestStatus)
+            : state.HasDeferredAchievementCounters ? T("achievement.progress.resumeLater")
+            : warning ? T(state.AchievementRequestStatus)
+            : running ? T("achievement.counterBatch.progress", new
+            {
+                count = state.AchievementCounterBatchProcessed,
+                total = state.AchievementCounterBatchTotal,
+                remaining = state.AchievementCounterBatchRemaining
+            })
             : state.AchievementCompletionNotice is { } completionNotice ? T(completionNotice)
             : state.AchievementBusy || achievementUiDirty ? T("common.loading")
             : AchievementResultScopeText();
-        Theme.StatusLine(message, T(state.AchievementCompletionReady ? "achievement.counterHint" : "achievement.waitingHint"),
-            state.AchievementError is null && !requestFailed && !state.AchievementCounterBatchPaused ? Theme.Accent : Theme.Warning,
-            state.AchievementBusy || achievementUiDirty);
-        DrawAchievementWorkspace();
+        var hint = state.HasDeferredAchievementCounters || waitingForGame ? message + "\n" + T("achievement.progress.busyHint")
+            : warning ? message : running ? T("achievement.progress.reading")
+            : T(state.AchievementCompletionReady ? "achievement.counterHint" : "achievement.waitingHint");
+        var failed = state.AchievementError is not null || finished && (state.AchievementCounterBatchFailed > 0
+            || state.AchievementRequestStatus is "achievement.progress.failed" or "achievement.progress.unavailable");
+        if (state.AchievementFileBusy)
+            Theme.StatusLine(T("achievement.export.running"), T("achievement.export.running"), Theme.Accent, true);
+        else if (achievementFeedback is { } notice && !state.AchievementBusy && state.AchievementError is null)
+        {
+            var text = notice.FilePath is { } saved ? T(notice.Key, new
+            {
+                path = saved
+            }) : T(notice.Key);
+            var color = notice.Key is "achievement.copy.failed" or "achievement.export.failed" ? Theme.Error : Theme.Success;
+            // 结果直接显示在原状态区。完整路径按可用宽度换行，不使用单行裁切或悬停提示。
+            ImGui.AlignTextToFramePadding();
+            Theme.Wrapped("•  " + text, color: color);
+        }
+        else
+            Theme.StatusLine(message, hint,
+                failed ? Theme.Error : warning || state.AchievementCounterBatchPaused ? Theme.Warning : Theme.Accent,
+                state.AchievementBusy || achievementUiDirty);
+        if (!finished)
+            return;
+
+        ImGui.TextColored(Theme.Muted, T("achievement.counterBatch.succeeded", new
+        {
+            count = state.AchievementCounterBatchSucceeded
+        }));
+        DrawCount("achievement.counterBatch.failed", state.AchievementCounterBatchFailed,
+            state.AchievementCounterBatchFailed > 0 ? Theme.Error : Theme.Muted);
+        DrawCount("achievement.counterBatch.skipped", state.AchievementCounterBatchSkipped, Theme.Muted);
+        DrawCount("achievement.counterBatch.notExecuted", state.AchievementCounterBatchNotExecuted, Theme.Muted);
+
+        void DrawCount(string key, int count, Vector4 color)
+        {
+            var text = "· " + T(key, new
+            {
+                count
+            });
+            ActionFlow.Next(text);
+            ImGui.TextColored(color, text);
+        }
+    }
+
+    private void DrawAchievementFailures()
+    {
+        if (!ImGui.IsPopupOpen("achievement.failures"))
+        {
+            achievementFailureRows = [];
+            return;
+        }
+        var viewport = ImGui.GetMainViewport().WorkSize;
+        var width = Math.Max(1, Math.Min(Theme.Space(680), viewport.X - Theme.Space(32)));
+        var height = Math.Max(1, Math.Min(Theme.Space(420), viewport.Y - Theme.Space(32)));
+        ImGui.SetNextWindowSizeConstraints(new(width, 0), new(width, height));
+        if (!ImGui.BeginPopup("achievement.failures"))
+            return;
+        try
+        {
+            if (!ImGui.BeginTable("achievement.failures.rows", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp))
+                return;
+            try
+            {
+                ImGui.TableSetupColumn(T("browse.id"), ImGuiTableColumnFlags.WidthFixed, ImGui.CalcTextSize("00000").X);
+                ImGui.TableSetupColumn(T("achievement.name"), ImGuiTableColumnFlags.WidthStretch, 2);
+                ImGui.TableSetupColumn(T("achievement.counterBatch.failureReason"), ImGuiTableColumnFlags.WidthStretch, 3);
+                ImGui.TableHeadersRow();
+                foreach (var row in achievementFailureRows)
+                {
+                    ImGui.TableNextRow();
+                    ImGui.TableNextColumn();
+                    ImGui.TextUnformatted(row.Id.ToString(state.Text.Culture));
+                    ImGui.TableNextColumn();
+                    Theme.Wrapped(row.Name);
+                    ImGui.TableNextColumn();
+                    Theme.Wrapped(T(row.Reason), color: Theme.Error);
+                }
+            }
+            finally
+            {
+                ImGui.EndTable();
+            }
+        }
+        finally
+        {
+            ImGui.EndPopup();
+        }
     }
 
     private bool DrawAchievementGroupPicker(string key, IReadOnlyList<AchievementGroup> groups, ref uint? selected)
@@ -211,6 +362,10 @@ public sealed partial class MainWindow
             }
             foreach (var group in groups)
             {
+                if (achievementHideUnavailableAndLegacy
+                    && (key == "achievement.kind" && state.IsAchievementKindExcluded(group.Id)
+                        || key == "achievement.category" && state.IsAchievementCategoryExcluded(group.Id)))
+                    continue;
                 if (key == "achievement.category" && achievementKind is { } kind
                     && !state.AchievementCategoryInKind(group.Id, kind))
                     continue;
@@ -228,12 +383,51 @@ public sealed partial class MainWindow
         return changed;
     }
 
-    private void CopyAchievementExport(bool csv)
+    private void DrawAchievementExportButtons()
     {
-        if (state.ExportAchievements(csv) is not { } text)
+        ImGui.BeginDisabled(achievementUiDirty || !state.CanExportAchievements);
+        try
+        {
+            DrawPair("achievement.copyCsv", "achievement.copyJson", false);
+            DrawPair("achievement.exportCsv", "achievement.exportJson", true);
+        }
+        finally
+        {
+            ImGui.EndDisabled();
+        }
+
+        void DrawPair(string csvKey, string jsonKey, bool saveFile)
+        {
+            var json = T(jsonKey);
+            ActionFlow.Next(T(csvKey), ImGui.CalcTextSize(json).X + ImGui.GetStyle().FramePadding.X * 2 + ImGui.GetStyle().ItemSpacing.X);
+            if (Button(csvKey, csvKey))
+                ExportAchievementResults(true, saveFile);
+            ActionFlow.Next(json);
+            if (Button(jsonKey, jsonKey))
+                ExportAchievementResults(false, saveFile);
+        }
+    }
+
+    private void ExportAchievementResults(bool csv, bool saveFile)
+    {
+        achievementFeedback = null;
+        if (saveFile)
+        {
+            state.RequestAchievementFile(csv);
             return;
-        ImGui.SetClipboardText(text);
-        state.NoticeKey = "common.exported";
+        }
+        try
+        {
+            if (state.ExportAchievements(csv) is not { } text)
+                return;
+            ImGui.SetClipboardText(text);
+            achievementFeedback = (csv ? "achievement.copy.csvDone" : "achievement.copy.jsonDone", null);
+        }
+        catch (Exception error)
+        {
+            Report("achievements.copy", error);
+            achievementFeedback = ("achievement.copy.failed", null);
+        }
     }
 
     private void DrawAchievementWorkspace()
@@ -372,7 +566,7 @@ public sealed partial class MainWindow
         if (Button("achievement.copyLocator", "achievement.locator.copy"))
         {
             ImGui.SetClipboardText(row.Kind.Name + " / " + row.Category.Name + " / " + row.Name);
-            state.NoticeKey = "common.exported";
+            achievementFeedback = ("achievement.copy.locatorDone", null);
         }
         ImGui.Spacing();
         ImGui.TextColored(Theme.Accent, row.Name);
@@ -401,9 +595,11 @@ public sealed partial class MainWindow
         }
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             Theme.Tooltip(T(blocked ?? "achievement.counterHint"));
-        ImGui.SameLine();
         var requestStatus = state.AchievementRequestStatusFor(row.Id);
-        ImGui.TextColored(requestStatus == "achievement.progress.received" ? Theme.Success : Theme.Muted, T(requestStatus));
+        var statusText = T(requestStatus);
+        ActionFlow.Next(statusText);
+        Theme.Wrapped(statusText, color: state.AchievementCounterBatchFailures.ContainsKey(row.Id) ? Theme.Error
+            : requestStatus == "achievement.progress.received" ? Theme.Success : Theme.Muted);
         Theme.Wrapped(counter is null ? T("achievement.progress.unknown")
             : T("achievement.observedAt", new
             {

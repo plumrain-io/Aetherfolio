@@ -91,7 +91,7 @@ namespace Aetherfolio.Infrastructure
             Storage = RetainerInventory.Containers.Concat(SaddlebagInventory.Containers).Concat(CharacterInventory.Sample?.Present() ?? []).ToArray();
         }
         public bool TickCacheMaintenance(ulong owner) => UpdateInventoryCacheReset(owner);
-        public void SetInventoryExportDirectory(Func<string> resolve) => inventoryExportDirectory = resolve;
+        public void SetInventoryExportDirectory(Func<string> resolve) => downloadsDirectory = resolve;
         public void TickInventoryExport() => UpdateInventoryExport();
         public void DisposeCacheMaintenance()
         {
@@ -116,6 +116,7 @@ namespace Aetherfolio.Infrastructure
         }
         public Workspace()
         {
+            achievementCounterWriter = new(new DiagnosticTrace(), "achievements.cache");
             session.Observe(true, true, 1);
             // 大多数边界用例模拟已经打开的物品页；真实工作区默认不激活浏览。
             SetItemBrowserActive(true);

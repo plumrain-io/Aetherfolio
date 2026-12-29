@@ -6,17 +6,27 @@ namespace Aetherfolio.Infrastructure;
 
 public sealed partial class Workspace
 {
+    private static readonly AchievementAvailabilityRules AchievementAvailability = AchievementAvailabilityRulesData.Load();
     // 目录只属于打开的成就页。离页取消任务并丢弃所有可重建派生数据，不持有表行。
     private bool achievementsActive, achievementCatalogRequested, achievementQueryRequested;
     private long achievementGeneration, achievementQueryRevision, runningAchievementCatalogGeneration, runningAchievementQueryRevision;
     private Task<IReadOnlyList<AchievementEntry>>? achievementCatalogTask;
     private Task<AchievementQueryResult>? achievementQueryTask;
+    private Task<string>? achievementFileTask;
+    private BackgroundOperationCancellation? achievementFileCancellation;
     private BackgroundOperationCancellation? achievementCatalogCancellation, achievementQueryCancellation;
     private IReadOnlyList<AchievementEntry> achievementCatalog = [];
     private FrozenSet<uint> achievementIds = FrozenSet<uint>.Empty;
     private FrozenDictionary<uint, uint> achievementCategoryKinds = FrozenDictionary<uint, uint>.Empty;
     private IReadOnlyDictionary<uint, AchievementCompletion> achievementCompletion = FrozenDictionary<uint, AchievementCompletion>.Empty;
     private FrozenDictionary<uint, AchievementCounter> achievementCounters = FrozenDictionary<uint, AchievementCounter>.Empty;
+    private readonly InventoryCacheWriter<IReadOnlyDictionary<uint, AchievementCounter>> achievementCounterWriter;
+    private AchievementCounterStore? achievementCounterStore;
+    private Task<(AchievementCounterStore Store, IReadOnlyDictionary<uint, AchievementCounter> History)>? achievementHistoryTask;
+    private bool achievementCacheChecked;
+    private readonly HashSet<uint> confirmedFullCounters = [];
+    public bool AchievementCacheUnavailable => achievementCacheChecked && (achievementCounterStore is null
+        || achievementCounterWriter.HasFailed(achievementCounterStore.FilePath));
     private long achievementCounterSnapshotScope;
     private ulong? achievementCounterSnapshotOwner;
     private (uint Id, uint Current, uint Maximum)? previousAchievementCounterSlot;
@@ -52,10 +62,13 @@ public sealed partial class Workspace
     }
     public bool AchievementBusy => achievementsActive && (achievementCatalogRequested || achievementCatalogTask is not null
         || achievementQueryRequested || achievementQueryTask is not null || achievementCompletionDraft is not null
-        || AchievementCounterBatchInProgress);
+        || achievementHistoryTask is not null || AchievementCounterBatchInProgress);
     public AchievementCompletion CompletionFor(uint id) => achievementCompletion.GetValueOrDefault(id);
     public AchievementCounter? CounterFor(uint id) => achievementCounters.GetValueOrDefault(id);
     public bool AchievementCategoryInKind(uint category, uint kind) => achievementCategoryKinds.TryGetValue(category, out var parent) && parent == kind;
+    public bool IsAchievementKindExcluded(uint kind) => AchievementAvailability.AchievementKindIds.Contains(kind);
+    public bool IsAchievementCategoryExcluded(uint category)
+        => achievementCategoryKinds.TryGetValue(category, out var kind) && IsAchievementKindExcluded(kind);
 
     public bool SearchAchievementsForItem(uint itemId)
     {
@@ -81,7 +94,21 @@ public sealed partial class Workspace
     {
         if (disposed)
             return;
-        CancelAchievementCounterBatch();
+        if (query.HideUnavailableAndLegacy)
+        {
+            if (query.Kind is { } kind && IsAchievementKindExcluded(kind))
+                query = query with
+                {
+                    Kind = null,
+                    Category = null
+                };
+            else if (query.Category is { } category && IsAchievementCategoryExcluded(category))
+                query = query with
+                {
+                    Category = null
+                };
+        }
+        ClearAchievementRequest();
         achievementQueryCancellation?.Cancel();
         AchievementQuery = query;
         CaptureAchievementView(query);
@@ -102,20 +129,73 @@ public sealed partial class Workspace
         var observed = session.CanRead && Game.IsNativeAchievementProgressCompatible && Game.IsLoggedIn && Game.IsRuntimeReady
             && achievementCounterSnapshotScope == PersonalScopeRevision && achievementCounterSnapshotOwner == session.ConfirmedOwner
             ? achievementCounters : FrozenDictionary<uint, AchievementCounter>.Empty;
+        var confirmed = observed.Keys.Where(confirmedFullCounters.Contains)
+            .ToFrozenDictionary(id => id, _ => AchievementCompletion.Complete);
         ResetAchievements();
         achievementCounters = observed;
+        confirmedFullCounters.UnionWith(confirmed.Keys);
         if (observed.Count > 0)
         {
             achievementCounterSnapshotScope = PersonalScopeRevision;
             achievementCounterSnapshotOwner = session.ConfirmedOwner;
         }
-        achievementCompletion = observed.Where(x => CounterProvesCompletion(x.Value))
-            .ToFrozenDictionary(x => x.Key, _ => AchievementCompletion.Complete);
+        achievementCompletion = confirmed;
         Trace.Event("achievements.refresh");
     }
 
     private static bool CounterProvesCompletion(AchievementCounter counter)
         => counter.Maximum > 0 && counter.Current == counter.Maximum;
+
+    private void RestoreAchievementCounters()
+    {
+        if (achievementCacheChecked || partitions is null || session.ConfirmedOwner is not { } owner)
+            return;
+        if (achievementHistoryTask is null)
+        {
+            var partition = partitions;
+            var writer = achievementCounterWriter;
+            achievementHistoryTask = background.Run(_ =>
+            {
+                var store = partition.OpenAchievementCounters(owner);
+                return (store, writer.Find(store.FilePath) ?? store.Load());
+            });
+            return;
+        }
+        if (!achievementHistoryTask.IsCompleted)
+            return;
+        achievementCacheChecked = true;
+        try
+        {
+            var (store, history) = achievementHistoryTask.GetAwaiter().GetResult();
+            achievementCounterStore = store;
+            if (history.Count == 0)
+                return;
+            // 历史值仅供展示和导出，不能作为本次登录的完成证据。
+            var counters = history.Where(x => achievementIds.Contains(x.Key)).ToDictionary();
+            foreach (var pair in achievementCounters)
+                counters[pair.Key] = pair.Value;
+            achievementCounters = counters.ToFrozenDictionary();
+            AchievementFactsRevision++;
+        }
+        catch (Exception error)
+        {
+            Trace.Fault("achievements.cache.load", error);
+        }
+        finally
+        {
+            achievementHistoryTask = null;
+        }
+    }
+
+    private void SaveAchievementCounters(Dictionary<uint, AchievementCounter> draft)
+    {
+        if (achievementCounterStore is not { } store)
+            return;
+        var snapshot = achievementCounters.ToDictionary();
+        foreach (var pair in draft)
+            snapshot[pair.Key] = pair.Value;
+        achievementCounterWriter.Put(store.FilePath, snapshot, store.Save);
+    }
 
     private static string AchievementCompletionReadReason(AchievementCompletionReadResult result)
         => result switch
@@ -157,7 +237,10 @@ public sealed partial class Workspace
                 continue;
             published[pair.Key] = pair.Value;
             // 只以有效满计数作正向证据；未满计数不推断未知状态，也不降级已完成。
-            if (!CounterProvesCompletion(pair.Value) || CompletionFor(pair.Key) == AchievementCompletion.Complete)
+            if (!CounterProvesCompletion(pair.Value))
+                continue;
+            confirmedFullCounters.Add(pair.Key);
+            if (CompletionFor(pair.Key) == AchievementCompletion.Complete)
                 continue;
             completed ??= achievementCompletion.ToDictionary();
             completed[pair.Key] = AchievementCompletion.Complete;
@@ -181,6 +264,7 @@ public sealed partial class Workspace
 
     private void ResetAchievements()
     {
+        ClearAchievementProgress();
         achievementGeneration++;
         achievementQueryRevision++;
         achievementCatalogCancellation?.Cancel();
@@ -196,7 +280,6 @@ public sealed partial class Workspace
         AchievementCategories = [];
         AchievementResults = new([], 0);
         achievementCompletionLoadDispatched = false;
-        ClearAchievementProgress();
         AchievementError = updatesPaused ? "quick.paused" : null;
         achievementProgressFaulted = false;
         achievementCatalogRequested = achievementsActive && !disposed && !updatesPaused;
@@ -205,8 +288,15 @@ public sealed partial class Workspace
 
     private void ClearAchievementProgress()
     {
+        achievementFileCancellation?.Cancel();
+        achievementFileCancellation = null;
+        achievementFileTask = null;
         AchievementFactsRevision++;
         ClearAchievementRequest();
+        achievementHistoryTask = null;
+        achievementCounterStore = null;
+        confirmedFullCounters.Clear();
+        achievementCacheChecked = false;
         achievementCompletion = FrozenDictionary<uint, AchievementCompletion>.Empty;
         achievementCompletionDraft = null;
         achievementCompletionOffset = 0;
@@ -327,7 +417,7 @@ public sealed partial class Workspace
         try
         {
             achievementQueryTask = background.RunCancelable(out achievementQueryCancellation,
-                token => AchievementBrowser.Query(catalog, query, completion, token));
+                token => AchievementBrowser.Query(catalog, query, completion, token, AchievementAvailability));
         }
         catch
         {
@@ -360,6 +450,7 @@ public sealed partial class Workspace
                 return;
             }
             if (AchievementCompletionReady || achievementCompletionDraft is not null || achievementCounters.Count != 0
+                || achievementHistoryTask is not null || achievementCacheChecked
                 || previousAchievementCounterSlot is not null)
             {
                 ClearAchievementProgress();
@@ -376,6 +467,8 @@ public sealed partial class Workspace
         }
         if (achievementProgressFaulted || achievementCatalog.Count == 0)
             return;
+        RestoreAchievementCounters();
+        achievementCounterWriter.Tick(now);
         if (achievementCompletionRequested && now >= nextAchievementCompletion)
         {
             var canRequest = !InventoryCacheResetBusy && !achievementCompletionLoadDispatched
@@ -461,8 +554,7 @@ public sealed partial class Workspace
         if (AchievementCounterBatchInProgress || now < nextAchievementCounter)
             return;
         nextAchievementCounter = now.AddMilliseconds(750);
-        if (Game.TryReadAchievementProgress(out var sample) && sample.State == AchievementProgressState.Loaded
-            && sample.Maximum > 0 && sample.Current <= sample.Maximum && achievementIds.Contains(sample.Id))
+        if (Game.TryReadAchievementProgress(out var sample) && sample.HasValidCounter && achievementIds.Contains(sample.Id))
         {
             var id = sample.Id;
             var counter = new AchievementCounter(sample.Current, sample.Maximum, now);
@@ -483,9 +575,52 @@ public sealed partial class Workspace
         }
     }
 
+    public bool AchievementFileBusy => achievementFileTask is not null;
+    public bool CanExportAchievements => achievementsActive && !disposed && !updatesPaused
+        && !AchievementBusy && AchievementError is null && !AchievementFileBusy;
+
+    public bool RequestAchievementFile(bool csv)
+    {
+        if (!CanExportAchievements)
+            return false;
+        // 导出点击时的完整筛选结果。工作线程只接触不可变快照，不读取游戏或 UI。
+        var rows = AchievementResults.Rows;
+        var completion = achievementCompletion;
+        var counters = achievementCounters;
+        var capturedAt = DateTimeOffset.Now;
+        var downloads = downloadsDirectory;
+        achievementFileTask = background.RunCancelable(out achievementFileCancellation, token =>
+        {
+            var directory = downloads();
+            token.ThrowIfCancellationRequested();
+            var content = AchievementExport.Create(rows, completion, counters, capturedAt.ToUniversalTime(), csv);
+            return AchievementExport.Save(directory, content, capturedAt, csv, token);
+        });
+        return true;
+    }
+
+    public bool TryTakeAchievementFile(out string? path)
+    {
+        path = null;
+        if (achievementFileTask is not { IsCompleted: true } task)
+            return false;
+        achievementFileTask = null;
+        achievementFileCancellation = null;
+        try
+        {
+            path = task.GetAwaiter().GetResult();
+        }
+        catch (Exception error)
+        {
+            // 失败提示和日志不暴露用户的本地路径。
+            Trace.Event("achievements.export.failed", $"error={error.GetType().Name}");
+        }
+        return true;
+    }
+
     public string? ExportAchievements(bool csv)
     {
-        if (!achievementsActive || updatesPaused || AchievementBusy || AchievementError is not null)
+        if (!CanExportAchievements)
             return null;
         var result = AchievementExport.Create(AchievementResults.Rows, achievementCompletion, achievementCounters, DateTimeOffset.UtcNow, csv);
         Trace.Event("achievements.export", $"rows={AchievementResults.Total};csv={csv}");

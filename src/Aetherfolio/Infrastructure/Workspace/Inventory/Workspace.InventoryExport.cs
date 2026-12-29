@@ -4,7 +4,7 @@ namespace Aetherfolio.Infrastructure;
 
 public sealed partial class Workspace
 {
-    private Func<string> inventoryExportDirectory = WindowsKnownFolders.Downloads;
+    private Func<string> downloadsDirectory = WindowsKnownFolders.Downloads;
     private ulong? inventoryExportRequestedOwner;
     private Task<InventoryCacheExportResult?>? inventoryExportTask;
     private BackgroundOperationCancellation? inventoryExportCancellation;
@@ -58,7 +58,7 @@ public sealed partial class Workspace
             inventoryExportCancellation = cancellation;
             inventoryExportRunningRevision = inventoryExportRevision;
             var partition = partitions;
-            var downloads = inventoryExportDirectory;
+            var downloads = downloadsDirectory;
             var trace = Trace;
             var exportedAt = DateTimeOffset.Now;
             try

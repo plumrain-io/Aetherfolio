@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
@@ -20,18 +21,85 @@ public sealed record AchievementEntry(uint Id, string Name, string Description, 
 public sealed record AchievementRelation(uint Id, string Name);
 public sealed record AchievementCounter(uint Current, uint Maximum, DateTimeOffset ObservedAt);
 public sealed record AchievementQuery(string Text = "", uint? Kind = null, uint? Category = null,
-    AchievementCompletion? Completion = null, bool UseRegex = true, uint? RewardItemId = null);
+    AchievementCompletion? Completion = null, bool UseRegex = true, uint? RewardItemId = null,
+    bool HideUnavailableAndLegacy = true);
 public sealed record AchievementQueryResult(IReadOnlyList<AchievementEntry> Rows, int Total);
 public sealed class AchievementQueryException(string code) : Exception(code)
 {
     public string Code { get; } = code;
 }
 
+/// <summary>游戏数据 ID 语义明确分开；原因和资料链接不进入运行时判定。</summary>
+public sealed record AchievementAvailabilityRules(FrozenSet<uint> AchievementKindIds, FrozenSet<uint> AchievementIds)
+{
+    public static AchievementAvailabilityRules Empty { get; } = new(FrozenSet<uint>.Empty, FrozenSet<uint>.Empty);
+
+    public static AchievementAvailabilityRules Parse(Stream json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 12 });
+        if (document.RootElement.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("Achievement availability data must be a JSON array.");
+
+        var kindIds = new HashSet<uint>();
+        var achievementIds = new HashSet<uint>();
+        var groups = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var group in document.RootElement.EnumerateArray())
+        {
+            if (group.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("Achievement availability groups must be JSON objects.");
+            var name = RequiredString(group, "group");
+            if (!groups.Add(name))
+                throw new InvalidDataException("Achievement availability groups must have unique names.");
+            _ = RequiredString(group, "reason");
+            var sources = RequiredArray(group, "sources");
+            if (sources.GetArrayLength() == 0 || sources.EnumerateArray().Any(x =>
+                x.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(x.GetString())))
+                throw new InvalidDataException("Achievement availability groups require source references.");
+
+            var before = kindIds.Count + achievementIds.Count;
+            AddIds(group, "achievementKindIds", kindIds);
+            AddIds(group, "achievementIds", achievementIds);
+            if (before == kindIds.Count + achievementIds.Count)
+                throw new InvalidDataException("Achievement availability groups must contain at least one ID.");
+        }
+
+        return new(kindIds.ToFrozenSet(), achievementIds.ToFrozenSet());
+    }
+
+    private static string RequiredString(JsonElement parent, string name)
+    {
+        if (!parent.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.String
+            || string.IsNullOrWhiteSpace(value.GetString()))
+            throw new InvalidDataException($"Achievement availability field '{name}' must be a non-empty string.");
+        return value.GetString()!;
+    }
+
+    private static JsonElement RequiredArray(JsonElement parent, string name)
+    {
+        if (!parent.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException($"Achievement availability field '{name}' must be an array.");
+        return value;
+    }
+
+    private static void AddIds(JsonElement group, string field, HashSet<uint> destination)
+    {
+        foreach (var value in RequiredArray(group, field).EnumerateArray())
+        {
+            if (value.ValueKind != JsonValueKind.Number || !value.TryGetUInt32(out var id) || id == 0)
+                throw new InvalidDataException($"Achievement availability field '{field}' contains an invalid ID.");
+            if (!destination.Add(id))
+                throw new InvalidDataException($"Achievement availability field '{field}' contains a duplicate ID.");
+        }
+    }
+}
+
 /// <summary>纯托管目录筛选；未知完成状态与未完成严格分离。</summary>
 public static class AchievementBrowser
 {
     public static AchievementQueryResult Query(IReadOnlyList<AchievementEntry> entries, AchievementQuery query,
-        IReadOnlyDictionary<uint, AchievementCompletion> completion, CancellationToken token = default)
+        IReadOnlyDictionary<uint, AchievementCompletion> completion, CancellationToken token = default,
+        AchievementAvailabilityRules? availability = null)
     {
         token.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(entries);
@@ -63,6 +131,11 @@ public static class AchievementBrowser
             token.ThrowIfCancellationRequested();
             if (timer.Elapsed > TimeSpan.FromSeconds(1))
                 throw new AchievementQueryException("search.regexTimeout");
+            if (query.HideUnavailableAndLegacy && availability is { } rules
+                && ((rules.AchievementKindIds.Contains(entry.Kind.Id)
+                        || rules.AchievementIds.Contains(entry.Id))
+                    && completion.GetValueOrDefault(entry.Id) == AchievementCompletion.Incomplete))
+                continue;
             if (query.RewardItemId is { } rewardItemId && entry.RewardItemId != rewardItemId
                 || query.Kind is { } kind && entry.Kind.Id != kind || query.Category is { } category && entry.Category.Id != category
                 || query.Completion is { } selected && completion.GetValueOrDefault(entry.Id) != selected)
@@ -126,6 +199,42 @@ public static class AchievementExport
                 Cell(row.counterObservedAt?.ToString("O", CultureInfo.InvariantCulture) ?? ""),
                 row.rewardItemId.ToString(CultureInfo.InvariantCulture), Cell(row.rewardItem), Cell(row.rewardTitle)));
         return output.ToString();
+    }
+
+    public static string Save(string directory, string content, DateTimeOffset capturedAt, bool csv, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!Path.IsPathFullyQualified(directory))
+            throw new ArgumentException("Expected an absolute downloads directory.", nameof(directory));
+        Directory.CreateDirectory(directory);
+        var stamp = capturedAt.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
+        var name = "AF-Achievement-" + stamp;
+        var extension = csv ? ".csv" : ".json";
+        var temporary = Path.Combine(directory, "." + Guid.NewGuid().ToString("N") + ".tmp");
+        try
+        {
+            // CSV 带 BOM 便于表格软件识别中文；JSON 使用无 BOM 的 UTF-8。
+            File.WriteAllText(temporary, content, new UTF8Encoding(csv));
+            for (var suffix = 0; ; suffix++)
+            {
+                token.ThrowIfCancellationRequested();
+                var tail = suffix == 0 ? "" : "-" + suffix.ToString(CultureInfo.InvariantCulture);
+                var path = Path.Combine(directory, name + tail + extension);
+                try
+                {
+                    File.Move(temporary, path);
+                    return path;
+                }
+                catch (IOException) when (suffix < 99 && File.Exists(path))
+                {
+                    // 同一时间戳的导出不能覆盖已有文件。
+                }
+            }
+        }
+        finally
+        {
+            File.Delete(temporary);
+        }
     }
 
     private static string Cell(string value)

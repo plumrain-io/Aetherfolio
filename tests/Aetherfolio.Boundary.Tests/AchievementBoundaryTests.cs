@@ -131,6 +131,7 @@ namespace Aetherfolio.Infrastructure
 {
     public sealed partial class Workspace
     {
+        public void ConfigureAchievementCache(string root) => partitions = new(root);
         public void TickAchievements(DateTimeOffset? now = null, NotebookActivity activity = NotebookActivity.None, bool loggingOut = false)
             => UpdateAchievements(now ?? DateTimeOffset.UtcNow, activity, loggingOut);
         public void ObserveAchievementSession(bool loaded, ulong owner = 1, bool loggedIn = true)
@@ -155,6 +156,7 @@ namespace Aetherfolio.Infrastructure
         {
             disposed = true;
             DisposeAchievements();
+            achievementCounterWriter.Dispose();
             background.Stop(TimeSpan.FromSeconds(2));
         }
     }
@@ -186,7 +188,7 @@ internal static class AchievementBoundaryTests
                 state.Game.AchievementNativeStructuresCompatible = false;
                 state.Game.AchievementCatalog = _ => Enumerable.Range(1, 4005).Select(x => Row((uint)x)).ToArray();
                 state.Game.Completion = id => id % 2 == 0 ? AchievementCompletion.Complete : AchievementCompletion.Incomplete;
-                state.BrowseAchievements(new(Completion: AchievementCompletion.Incomplete));
+                state.BrowseAchievements(new(Completion: AchievementCompletion.Incomplete, HideUnavailableAndLegacy: false));
                 state.PumpAchievements();
                 Check(state.AchievementCompletionReady && state.AchievementCompletionNotice is null);
                 Check(state.AchievementResults.Total == 2003 && state.Game.CompletionLoadRequests == 0);
@@ -243,7 +245,7 @@ internal static class AchievementBoundaryTests
                 state.Game.AchievementCatalog = _ => Enumerable.Range(1, 4005).Select(x => Row((uint)x)).ToArray();
                 state.Game.Completion = id => id % 2 == 0 ? AchievementCompletion.Complete : AchievementCompletion.Incomplete;
                 state.Game.CompletionLoadResult = AchievementCompletionLoadResult.NotRequested;
-                state.BrowseAchievements(new(Completion: AchievementCompletion.Incomplete));
+                state.BrowseAchievements(new(Completion: AchievementCompletion.Incomplete, HideUnavailableAndLegacy: false));
                 state.PumpAchievements(now);
                 Check(state.Game.CompletionLoadRequests == 1 && state.Game.CompletionCalls == 0
                     && state.AchievementResults.Total == 0 && !state.AchievementCompletionReady
