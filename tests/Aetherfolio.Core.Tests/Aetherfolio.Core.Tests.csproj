@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Localization/UiText.cs" Link="UiText.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/ItemTooltipContentSnapshot.cs" Link="ItemTooltipContentSnapshot.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/ItemFirstCraftTooltip.cs" Link="ItemFirstCraftTooltip.cs" />
+    <EmbeddedResource Include="../../src/Aetherfolio/Resources/*.json" LogicalName="Aetherfolio.Resources.%(Filename)%(Extension)" />
+    <ProjectReference Include="../../src/Aetherfolio.Core/Aetherfolio.Core.csproj" />
+  </ItemGroup>
+</Project>

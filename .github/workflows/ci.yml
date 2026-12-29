@@ -1,0 +1,77 @@
+name: Validate CN
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+    outputs:
+      artifact_id:
+        value: ${{ jobs.validate.outputs.artifact_id }}
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: Validation source only
+        type: choice
+        options: [default, soil, ottercorp]
+      revision:
+        description: Optional stable tag or full distribution commit SHA
+        type: string
+      archive_sha256:
+        description: Optional original archive SHA-256 for historical reproduction
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.11.1'
+          package-manager-cache: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+      - name: Resolve CN SDK once
+        id: sdk
+        shell: pwsh
+        env:
+          PROVIDER: ${{ inputs.provider }}
+          REVISION: ${{ inputs.revision }}
+        run: ./scripts/release/prepare.ps1 -Mode resolve -Destination "$env:RUNNER_TEMP/af-sdk" -Provider "$env:PROVIDER" -Revision "$env:REVISION"
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: .cache/af-sdk
+          key: ${{ steps.sdk.outputs.key }}
+      - name: Verify SDK and fetch gitlink inputs
+        shell: pwsh
+        env:
+          ARCHIVE_SHA256: ${{ inputs.archive_sha256 }}
+        run: ./scripts/release/prepare.ps1 -Mode prepare -Destination "$env:RUNNER_TEMP/af-sdk" -ExpectedSha256 "$env:ARCHIVE_SHA256" -FetchData
+      - name: Restore, build, run four suites and check ZIP
+        shell: pwsh
+        run: node scripts/release/cli.mjs build "$env:RUNNER_TEMP/af-sdk" artifacts/candidate
+      - name: Verify C# whitespace formatting
+        shell: pwsh
+        run: |
+          $env:DalamudHome = "$env:RUNNER_TEMP/af-sdk"
+          dotnet format whitespace Aetherfolio.slnx --verify-no-changes --no-restore
+      - name: Offline release contracts
+        run: node --test scripts/release/sdk.test.mjs scripts/release/release.test.mjs
+        env:
+          AF_BUNDLE: artifacts/candidate
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        id: upload
+        with:
+          name: af-${{ github.sha }}-${{ github.run_attempt }}
+          path: artifacts/candidate/
+          if-no-files-found: error
+          retention-days: 7

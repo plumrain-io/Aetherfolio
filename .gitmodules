@@ -1,0 +1,12 @@
+[submodule "external/pinyin-data"]
+	path = external/pinyin-data
+	url = https://github.com/mozillazg/pinyin-data.git
+	shallow = true
+[submodule "external/gathering-node-data"]
+	path = external/gathering-node-data
+	url = https://github.com/FFXIV-CombatReborn/GatherBuddyReborn.git
+	shallow = true
+[submodule "external/teamcraft-data"]
+	path = external/teamcraft-data
+	url = https://github.com/ffxiv-teamcraft/ffxiv-teamcraft.git
+	shallow = true

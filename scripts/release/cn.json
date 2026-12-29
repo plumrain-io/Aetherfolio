@@ -1,0 +1,8 @@
+{
+  "api": 15,
+  "default": "soil",
+  "sources": {
+    "soil": { "repo": "Dalamud-DailyRoutines/Dalamud", "channel": "latest", "asset": "latest.7z" },
+    "ottercorp": { "repo": "ottercorp/dalamud-distrib", "branch": "main", "asset": "latest.7z" }
+  }
+}

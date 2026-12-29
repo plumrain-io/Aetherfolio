@@ -1,0 +1,119 @@
+name: Release CN
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish an existing candidate and synchronize CN (requires candidate_id)
+        type: boolean
+        required: true
+        default: false
+      candidate_id:
+        description: Artifact ID from a main push or Release CN preview. Leave empty only to build a new preview.
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: af-stable-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'plumrain-io/Aetherfolio' && github.ref == 'refs/heads/main' && !inputs.publish && inputs.candidate_id == ''
+    uses: ./.github/workflows/ci.yml
+
+  preflight:
+    needs: build
+    if: >-
+      !cancelled() && github.repository == 'plumrain-io/Aetherfolio' && github.ref == 'refs/heads/main' &&
+      (needs.build.result == 'success' || needs.build.result == 'skipped')
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      artifact_id: ${{ steps.candidate.outputs.artifact_id }}
+      run_id: ${{ steps.candidate.outputs.run_id }}
+      record_sha: ${{ steps.check.outputs.record_sha }}
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.11.1'
+          package-manager-cache: false
+      - id: candidate
+        run: node scripts/release/cli.mjs candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AF_CANDIDATE_ID: ${{ inputs.candidate_id }}
+          AF_BUILT_ID: ${{ needs.build.outputs.artifact_id }}
+          AF_PUBLISH: ${{ inputs.publish }}
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.candidate.outputs.run_id }}
+          artifact-ids: ${{ steps.candidate.outputs.artifact_id }}
+          path: artifacts/candidate
+      - name: Check main, release history and candidate
+        id: check
+        run: node scripts/release/cli.mjs preflight artifacts/candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  check-sync-access:
+    if: ${{ !cancelled() && inputs.publish && needs.preflight.result == 'success' }}
+    needs: preflight
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - name: Require the independent distribution credential before publication
+        shell: pwsh
+        env:
+          HAS_SYNC_TOKEN: ${{ secrets.DALAMUD_REPO_TOKEN != '' }}
+        run: |
+          if ($env:HAS_SYNC_TOKEN -ne 'true') { throw 'Set DALAMUD_REPO_TOKEN before publishing.' }
+
+  publish:
+    if: ${{ !cancelled() && inputs.publish && github.ref == 'refs/heads/main' && needs.preflight.result == 'success' && needs.check-sync-access.result == 'success' }}
+    needs: [preflight, check-sync-access]
+    permissions:
+      contents: write
+      actions: read
+    runs-on: windows-2025
+    timeout-minutes: 15
+    outputs:
+      tag: ${{ steps.publish.outputs.tag }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.11.1'
+          package-manager-cache: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.preflight.outputs.run_id }}
+          artifact-ids: ${{ needs.preflight.outputs.artifact_id }}
+          path: artifacts/candidate
+      - id: publish
+        run: node scripts/release/cli.mjs publish artifacts/candidate
+        env:
+          AF_PUBLISH: ${{ inputs.publish }}
+          AF_RECORD_SHA: ${{ needs.preflight.outputs.record_sha }}
+          GH_TOKEN: ${{ github.token }}
+
+  sync:
+    needs: publish
+    if: ${{ !cancelled() && inputs.publish && needs.publish.result == 'success' }}
+    uses: ./.github/workflows/sync-repository.yml
+    with:
+      tag: ${{ needs.publish.outputs.tag }}
+      apply: true
+    secrets:
+      DALAMUD_REPO_TOKEN: ${{ secrets.DALAMUD_REPO_TOKEN }}

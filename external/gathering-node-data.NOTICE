@@ -1,0 +1,13 @@
+Aetherfolio includes the unmodified public static data file:
+  GatherBuddy/CustomInfo/world_locations.json
+from FFXIV-CombatReborn/GatherBuddyReborn, commit:
+  5038325beb301bcceb9b1ffbe40b9c973b23ddca
+Repository: https://github.com/FFXIV-CombatReborn/GatherBuddyReborn
+Licensed under the Apache License, Version 2.0.
+The complete license is distributed in gathering-node-data.LICENSE.
+
+Aetherfolio independently parses this data and validates each used reference
+against the current game's GatheringPoint, GatheringPointBase, Map and
+ExportedGatheringPoint records. This is a static third-party reference,
+not live node discovery or a guarantee that a node is currently available.
+No GatherBuddy implementation or user configuration is included.

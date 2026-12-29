@@ -1,0 +1,128 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows7.0</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Aetherfolio/NativeImportPolicy.cs" Link="NativeImportPolicy.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/ViewportBounds.cs" Link="ViewportBounds.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/FloatingLauncherBar.cs" Link="FloatingLauncherBar.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/FloatingLauncherGesture.cs" Link="FloatingLauncherGesture.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Windows/WorkspaceWindow.cs" Link="WorkspaceWindow.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Models/RetainerInteractionView.cs" Link="RetainerInteractionView.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Models/RetainerWithdrawalView.cs" Link="RetainerWithdrawalView.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Inventory/Workspace.RetainerAutomation.cs" Link="Workspace.RetainerAutomation.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Inventory/RetainerInventorySource.cs" Link="RetainerInventorySource.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Inventory/RetainerMarketSource.cs" Link="RetainerMarketSource.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Inventory/RetainerEquipmentSource.cs" Link="RetainerEquipmentSource.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Inventory/InventoryCacheWriter.cs" Link="InventoryCacheWriter.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/ActionFeedback.cs" Link="ActionFeedback.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/AetherfolioTheme.cs" Link="AetherfolioTheme.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/TooltipLayout.cs" Link="TooltipLayout.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/StoragePositionGrid.cs" Link="StoragePositionGrid.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/JobFilterSelection.cs" Link="JobFilterSelection.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/DataPickerSelection.cs" Link="DataPickerSelection.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/CrystalGrid.cs" Link="CrystalGrid.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/RecipeTreeModel.cs" Link="RecipeTreeModel.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/RecipeTreeRenderer.cs" Link="RecipeTreeRenderer.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/RelatedRecipeLayout.cs" Link="RelatedRecipeLayout.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/LocalTable.cs" Link="LocalTable.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/AdaptiveTable.cs" Link="AdaptiveTable.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/ItemListTable.cs" Link="ItemListTable.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/NumberInput.cs" Link="NumberInput.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/TextInput.cs" Link="TextInput.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/IntegerRangeDraft.cs" Link="IntegerRangeDraft.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/IntegerRangeInput.cs" Link="IntegerRangeInput.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/OptionalNumberInput.cs" Link="OptionalNumberInput.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/PolicyQuantityInput.cs" Link="PolicyQuantityInput.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Localization/UiText.cs" Link="UiText.cs" />
+    <EmbeddedResource Include="../../src/Aetherfolio/Resources/*.json" LogicalName="Aetherfolio.Resources.%(Filename)%(Extension)" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/WorkspaceLayout.cs" Link="WorkspaceLayout.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/ItemTablePresentation.cs" Link="ItemTablePresentation.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/RetainerVentureLayout.cs" Link="RetainerVentureLayout.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/ItemNameGesture.cs" Link="ItemNameGesture.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/TextChoice.cs" Link="TextChoice.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/ActionFlow.cs" Link="ActionFlow.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/SettingsAbout.cs" Link="SettingsAbout.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/ProjectLink.cs" Link="ProjectLink.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/ItemPropertyRow.cs" Link="ItemPropertyRow.cs" />
+    <Reference Include="Dalamud.Bindings.ImGui">
+      <HintPath>$(DalamudHome)/Dalamud.Bindings.ImGui.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="Dalamud">
+      <HintPath>$(DalamudHome)/Dalamud.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="HexaGen.Runtime">
+      <HintPath>$(DalamudHome)/HexaGen.Runtime.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <None Include="$(DalamudHome)/cimgui.dll" Link="cimgui.dll" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../../src/Aetherfolio/Game/Readers/RecipeProgressReader.cs" Link="RecipeProgressReader.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Readers/RecipeNotebookCategoryReader.cs" Link="RecipeNotebookCategoryReader.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Models/NativeItemTooltipSnapshot.cs" Link="NativeItemTooltipSnapshot.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Models/NativeItemTooltipPayload.cs" Link="NativeItemTooltipPayload.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Runtime/NativeItemTooltipCompatibility.cs" Link="NativeItemTooltipCompatibility.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Runtime/NativeItemTooltipSlowReportGate.cs" Link="NativeItemTooltipSlowReportGate.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Runtime/NativeInventoryCompatibility.cs" Link="NativeInventoryCompatibility.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Runtime/NativeItemOrderCompatibility.cs" Link="NativeItemOrderCompatibility.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Runtime/NativeRetainerCompatibility.cs" Link="NativeRetainerCompatibility.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Runtime/NativeRetainerRefreshCompatibility.cs" Link="NativeRetainerRefreshCompatibility.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Runtime/NativeRetainerTransferCompatibility.cs" Link="NativeRetainerTransferCompatibility.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Readers/RetainerRefreshUiReader.cs" Link="RetainerRefreshUiReader.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Readers/RetainerMenuLabel.cs" Link="RetainerMenuLabel.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Runtime/RetainerUiCallback.cs" Link="RetainerUiCallback.cs" />
+    <Compile Include="../../src/Aetherfolio/Integrations/RetainerAutomationInterlock.cs" Link="RetainerAutomationInterlock.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Runtime/NativeSaddlebagCompatibility.cs" Link="NativeSaddlebagCompatibility.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Runtime/NativeAchievementCompatibility.cs" Link="NativeAchievementCompatibility.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Runtime/NativeNotebookProgressCompatibility.cs" Link="NativeNotebookProgressCompatibility.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Runtime/NativeNotebookCompatibility.cs" Link="NativeNotebookCompatibility.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Readers/NotebookAgentReader.cs" Link="NotebookAgentReader.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Readers/EquipmentJobReader.cs" Link="EquipmentJobReader.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Readers/AchievementProgressReader.cs" Link="AchievementProgressReader.cs" />
+    <ProjectReference Include="../../src/Aetherfolio.Core/Aetherfolio.Core.csproj" />
+    <Compile Include="../../src/Aetherfolio/Game/Readers/CollectionReader.cs" Link="CollectionReader.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Runtime/NativeCollectionCompatibility.cs" Link="NativeCollectionCompatibility.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Readers/CheckedGameMemory.cs" Link="CheckedGameMemory.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Readers/InventoryContainerReader.cs" Link="InventoryContainerReader.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Readers/InventoryOrderReader.cs" Link="InventoryOrderReader.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Readers/RetainerMarketReader.cs" Link="RetainerMarketReader.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Readers/RetainerEquipmentReader.cs" Link="RetainerEquipmentReader.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Readers/RetainerInventoryReader.cs" Link="RetainerInventoryReader.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Readers/RetainerFinderReader.cs" Link="RetainerFinderReader.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Readers/SaddlebagInventoryReader.cs" Link="SaddlebagInventoryReader.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Readers/CollectableRewardReader.cs" Link="CollectableRewardReader.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Readers/SpecialCurrencyItemIds.cs" Link="SpecialCurrencyItemIds.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Readers/SpecialShopCostReader.cs" Link="SpecialShopCostReader.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Readers/VendorConditionReader.cs" Link="VendorConditionReader.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Readers/VendorEntryGraph.cs" Link="VendorEntryGraph.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Readers/VendorScriptLinkReader.cs" Link="VendorScriptLinkReader.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Readers/GatheringScheduleReader.cs" Link="GatheringScheduleReader.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Readers/GatheringSourceReader.cs" Link="GatheringSourceReader.cs" />
+    <Compile Include="../../src/Aetherfolio/Game/Readers/GatheringNodePositionReader.cs" Link="GatheringNodePositionReader.cs" />
+    <EmbeddedResource Include="../../external/gathering-node-data/GatherBuddy/CustomInfo/world_locations.json" LogicalName="Aetherfolio.GatheringNodePositions" />
+    <Compile Include="../../src/Aetherfolio/Game/Catalog/SqliteStaticGameIndex.cs" Link="SqliteStaticGameIndex.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Diagnostics/DiagnosticTrace.cs" Link="DiagnosticTrace.cs" />
+    <Reference Include="Lumina">
+      <HintPath>$(DalamudHome)/Lumina.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="Lumina.Excel">
+      <HintPath>$(DalamudHome)/Lumina.Excel.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="FFXIVClientStructs">
+      <HintPath>$(DalamudHome)/FFXIVClientStructs.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="InteropGenerator.Runtime">
+      <HintPath>$(DalamudHome)/InteropGenerator.Runtime.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

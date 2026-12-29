@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows7.0</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>Aetherfolio</AssemblyName>
+    <Version>0.1.0</Version>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Aetherfolio.Core/Aetherfolio.Core.csproj" />
+    <Reference Include="Dalamud"><HintPath>$(DalamudHome)/Dalamud.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Dalamud.Bindings.ImGui"><HintPath>$(DalamudHome)/Dalamud.Bindings.ImGui.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Lumina"><HintPath>$(DalamudHome)/Lumina.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Lumina.Excel"><HintPath>$(DalamudHome)/Lumina.Excel.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="FFXIVClientStructs"><HintPath>$(DalamudHome)/FFXIVClientStructs.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="InteropGenerator.Runtime"><HintPath>$(DalamudHome)/InteropGenerator.Runtime.dll</HintPath><Private>false</Private></Reference>
+    <None Update="Aetherfolio.json" CopyToOutputDirectory="Never" />
+    <None Include="../../LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="Resources/*.json" LogicalName="Aetherfolio.Resources.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources/icon.png" LogicalName="Aetherfolio.Resources.icon.png" />
+    <EmbeddedResource Include="Resources/tray-icon.png" LogicalName="Aetherfolio.Resources.tray-icon.png" />
+    <EmbeddedResource Include="Resources/plumrain-lockup-reverse.png" LogicalName="Aetherfolio.Resources.plumrain-lockup-reverse.png" />
+    <EmbeddedResource Include="../../external/gathering-node-data/GatherBuddy/CustomInfo/world_locations.json" LogicalName="Aetherfolio.GatheringNodePositions" />
+    <None Include="../../external/gathering-node-data/LICENSE" Link="licenses/gathering-node-data.LICENSE" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../external/gathering-node-data.NOTICE" Link="licenses/gathering-node-data.NOTICE" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Resources/icon.png" CopyToOutputDirectory="PreserveNewest" TargetPath="images/icon.png" />
+  </ItemGroup>
+  <Target Name="CheckDalamudHome" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(DalamudHome)/Dalamud.dll')" Text="Set DalamudHome to the audited CN SDK folder; use scripts/build.ps1." />
+  </Target>
+  <Target Name="GeneratePluginManifest" AfterTargets="Build">
+    <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildProjectDirectory)/../../scripts/release/manifest.ps1&quot; -AssemblyPath &quot;$(TargetPath)&quot; -ProductVersion &quot;$(Version)&quot; -HostDirectory &quot;$(DalamudHome)/.&quot;" />
+    <ItemGroup>
+      <FileWrites Include="$(TargetDir)$(AssemblyName).json" />
+    </ItemGroup>
+  </Target>
+</Project>

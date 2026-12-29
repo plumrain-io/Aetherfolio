@@ -1,0 +1,51 @@
+name: Sync CN repository
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing public stable tag (vMAJOR.MINOR.PATCH)
+        type: string
+        required: true
+      apply:
+        description: Commit the verified entry to the distribution repository
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+      apply:
+        type: boolean
+        default: false
+    secrets:
+      DALAMUD_REPO_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: af-cn-index
+  cancel-in-progress: false
+
+jobs:
+  synchronize:
+    if: github.repository == 'plumrain-io/Aetherfolio' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.11.1'
+          package-manager-cache: false
+      - name: Verify public release and upsert CN
+        run: node scripts/release/cli.mjs sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AF_TAG: ${{ inputs.tag }}
+          AF_APPLY: ${{ inputs.apply }}
+          DALAMUD_REPO_TOKEN: ${{ inputs.apply && secrets.DALAMUD_REPO_TOKEN || '' }}

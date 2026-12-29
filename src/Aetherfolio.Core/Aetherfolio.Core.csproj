@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../external/pinyin-data/pinyin.txt" LogicalName="Aetherfolio.PinyinData" />
+    <EmbeddedResource Include="../../external/pinyin-data/LICENSE" LogicalName="Aetherfolio.PinyinData.LICENSE" />
+    <None Include="../../external/pinyin-data/LICENSE" Link="licenses/pinyin-data.LICENSE" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="../../external/teamcraft-data/libs/data/src/lib/json/item-patch.json" LogicalName="Aetherfolio.ItemPatches" />
+    <EmbeddedResource Include="../../external/teamcraft-data/libs/data/src/lib/json/patch-names.json" LogicalName="Aetherfolio.PatchNames" />
+    <EmbeddedResource Include="../../external/teamcraft-data/LICENSE" LogicalName="Aetherfolio.TeamcraftData.LICENSE" />
+    <EmbeddedResource Include="Resources/vendor-npc-locations.json" LogicalName="Aetherfolio.VendorNpcLocations" />
+    <None Include="../../external/teamcraft-data/LICENSE" Link="licenses/teamcraft-data.LICENSE" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,83 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Aetherfolio/NativeImportPolicy.cs" Link="NativeImportPolicy.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Presentation/ItemInformationSession.cs" Link="ItemInformationSession.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Presentation/ItemDetailViewModel.cs" Link="ItemDetailViewModel.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Windows/ItemWindowCoordinator.cs" Link="ItemWindowCoordinator.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Items/Workspace.ItemPolicy.cs" Link="Workspace.ItemPolicy.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Presentation/ItemBrowserViewModel.cs" Link="ItemBrowserViewModel.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Presentation/RecipeBrowserViewModel.cs" Link="RecipeBrowserViewModel.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Recipes/Workspace.CraftingLists.cs" Link="Workspace.CraftingLists.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/RecipeNotebookLabel.cs" Link="RecipeNotebookLabel.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/RecipeProgressLabel.cs" Link="RecipeProgressLabel.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Knowledge/RecipeOutputLookup.cs" Link="RecipeOutputLookup.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Recipes/Workspace.RelatedRecipes.cs" Link="Workspace.RelatedRecipes.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Recipes/Workspace.RecipeBrowser.cs" Link="Workspace.RecipeBrowser.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Navigation/Workspace.Notebooks.cs" Link="Workspace.Notebooks.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Achievements/Workspace.Achievements.cs" Link="Workspace.Achievements.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Achievements/Workspace.AchievementRequests.cs" Link="Workspace.AchievementRequests.cs" />
+    <Compile Include="../../src/Aetherfolio/Integrations/ItemInformationMenu.cs" Link="ItemInformationMenu.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Recipes/Workspace.RecipeProgress.cs" Link="Workspace.RecipeProgress.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Diagnostics/BackgroundWorkScope.cs" Link="BackgroundWorkScope.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Knowledge/RefreshableSnapshotSlot.cs" Link="RefreshableSnapshotSlot.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Diagnostics/ExceptionBoundary.cs" Link="ExceptionBoundary.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Preferences/ShortcutCommands.cs" Link="ShortcutCommands.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Localization/UiText.cs" Link="UiText.cs" />
+    <EmbeddedResource Include="../../src/Aetherfolio/Resources/*.json" LogicalName="Aetherfolio.Resources.%(Filename)%(Extension)" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Localization/MaterialSourceText.cs" Link="MaterialSourceText.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Knowledge/VendorLocationRows.cs" Link="VendorLocationRows.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Localization/GatheringScheduleText.cs" Link="GatheringScheduleText.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Localization/GatheringLocationText.cs" Link="GatheringLocationText.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Preferences/MainWindowNavigationPreference.cs" Link="MainWindowNavigationPreference.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Preferences/PageNavigationHistory.cs" Link="PageNavigationHistory.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Inventory/RetainerMarketSource.cs" Link="RetainerMarketSource.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Inventory/RetainerEquipmentSource.cs" Link="RetainerEquipmentSource.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Inventory/RetainerInventorySource.cs" Link="RetainerInventorySource.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Inventory/SaddlebagInventorySource.cs" Link="SaddlebagInventorySource.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Inventory/CharacterInventorySource.cs" Link="CharacterInventorySource.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Inventory/InventoryCacheWriter.cs" Link="InventoryCacheWriter.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/PolicyQuantityInput.cs" Link="PolicyQuantityInput.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/FloatingLauncherGesture.cs" Link="FloatingLauncherGesture.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/MainWindowVisibility.cs" Link="MainWindowVisibility.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/TooltipLayout.cs" Link="TooltipLayout.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/StoragePositionGrid.cs" Link="StoragePositionGrid.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/StorageIllustrativeGrid.cs" Link="StorageIllustrativeGrid.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/StorageMatchNavigator.cs" Link="StorageMatchNavigator.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/JobFilterSelection.cs" Link="JobFilterSelection.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/DataPickerSelection.cs" Link="DataPickerSelection.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/RecipeTreeModel.cs" Link="RecipeTreeModel.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/ItemQueryDraft.cs" Link="ItemQueryDraft.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/IntegerRangeDraft.cs" Link="IntegerRangeDraft.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Navigation/Workspace.Navigation.cs" Link="Workspace.Navigation.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Items/Workspace.Items.cs" Link="Workspace.Items.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Items/Workspace.ItemSelection.cs" Link="Workspace.ItemSelection.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Items/Workspace.ItemNames.cs" Link="Workspace.ItemNames.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Search/Workspace.QuickSearch.cs" Link="Workspace.QuickSearch.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Search/Workspace.OwnedSearch.cs" Link="Workspace.OwnedSearch.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Items/Workspace.ItemLinks.cs" Link="Workspace.ItemLinks.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Inventory/Workspace.CacheMaintenance.cs" Link="Workspace.CacheMaintenance.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Inventory/Workspace.InventoryExport.cs" Link="Workspace.InventoryExport.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Platform/WindowsKnownFolders.cs" Link="WindowsKnownFolders.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Inventory/Workspace.InventoryOptimization.cs" Link="Workspace.InventoryOptimization.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Inventory/Workspace.OptimizationTagSelection.cs" Link="Workspace.OptimizationTagSelection.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Inventory/Workspace.RetainerWithdrawalList.cs" Link="Workspace.RetainerWithdrawalList.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Items/Workspace.ItemBatch.cs" Link="Workspace.ItemBatch.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Items/Workspace.ItemTags.cs" Link="Workspace.ItemTags.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Items/Workspace.SavedFilters.cs" Link="Workspace.SavedFilters.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Items/Workspace.ItemViewState.cs" Link="Workspace.ItemViewState.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Navigation/Workspace.NotebookViewState.cs" Link="Workspace.NotebookViewState.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Pages/MainWindow.NotebookViewState.cs" Link="MainWindow.NotebookViewState.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Pages/MainWindow.NotebookSelection.cs" Link="MainWindow.NotebookSelection.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Inventory/Workspace.OrganizationRules.cs" Link="Workspace.OrganizationRules.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Inventory/Workspace.OrganizationChecklist.cs" Link="Workspace.OrganizationChecklist.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Workspace/Recipes/Workspace.PlanningSelection.cs" Link="Workspace.PlanningSelection.cs" />
+    <Compile Include="../../src/Aetherfolio/Infrastructure/Preferences/PluginPreferences.cs" Link="PluginPreferences.cs" />
+    <ProjectReference Include="../../src/Aetherfolio.Core/Aetherfolio.Core.csproj" />
+  </ItemGroup>
+</Project>

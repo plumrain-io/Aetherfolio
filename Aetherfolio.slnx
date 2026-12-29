@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Aetherfolio.Core/Aetherfolio.Core.csproj" />
+    <Project Path="src/Aetherfolio/Aetherfolio.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Aetherfolio.Core.Tests/Aetherfolio.Core.Tests.csproj" />
+    <Project Path="tests/Aetherfolio.Boundary.Tests/Aetherfolio.Boundary.Tests.csproj" />
+    <Project Path="tests/Aetherfolio.DeveloperApi.Tests/Aetherfolio.DeveloperApi.Tests.csproj" />
+    <Project Path="tests/Aetherfolio.Native.Tests/Aetherfolio.Native.Tests.csproj" />
+  </Folder>
+</Solution>
