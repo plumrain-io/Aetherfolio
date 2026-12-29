@@ -23,6 +23,7 @@ $resources = @{
     'Aetherfolio.PinyinData' = 'external/pinyin-data/pinyin.txt'
     'Aetherfolio.PinyinData.LICENSE' = 'external/pinyin-data/LICENSE'
     'Aetherfolio.TeamcraftData.LICENSE' = 'external/teamcraft-data/LICENSE'
+    'Aetherfolio.Achievements.achievement-availability.json' = 'src/Aetherfolio/Resources/achievement-availability.json'
 }
 foreach ($data in 'pinyin-data','teamcraft-data','gathering-node-data') {
     $paths["licenses/$data.LICENSE"] = "external/$data/LICENSE"
