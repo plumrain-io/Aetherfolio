@@ -45,17 +45,18 @@ Aetherfolio 是一款面向《最终幻想 XIV》国服的 Dalamud 个人游戏�
 | `/afsearch [查询内容]` | 打开持有物品检索 |
 | `/af help` | 查看主命令帮助 |
 
-## 安装与发布
+## 安装与更新（国服）
 
-AF 将通过 Plumrain 的 [Dalamud 插件仓库](https://github.com/plumrain-io/dalamud-repo) 发布。
+1. 打开 Dalamud 设置，将以下地址添加到自定义插件仓库列表并保存。如果已添加 [Plumrain 国服仓库](https://github.com/plumrain-io/dalamud-repo)，可跳过此步。
 
-国服索引地址：
+   ```text
+   https://repo.plumrain.io/dalamud/cn/pluginmaster.json
+   ```
 
-```text
-https://repo.plumrain.io/dalamud/cn/pluginmaster.json
-```
+2. 打开插件安装器，搜索 `Aetherfolio` 或 `以太手札`，点击安装。
+3. 安装后，在游戏聊天框输入 `/af` 打开主工作台。
 
-当前项目正在进行首个公开版本的验证与发布；安装包和国服索引以发布流程完成后的发布说明为准。[国服构建](BUILDING.md)默认跟随所选来源的稳定版，当前目标为 Dalamud API 15。构建通过不代表已完成游戏内验证或兼容其他宿主。正式支持范围以发布说明为准。
+后续可直接在插件安装器中更新。各版本的更新说明和安装包见 [GitHub Releases](https://github.com/plumrain-io/Aetherfolio/releases)。
 
 ## 使用说明
 
