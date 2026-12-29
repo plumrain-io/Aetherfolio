@@ -55,7 +55,7 @@ AF 将通过 Plumrain 的 [Dalamud 插件仓库](https://github.com/plumrain-io/
 https://repo.plumrain.io/dalamud/cn/pluginmaster.json
 ```
 
-当前项目处于早期开发阶段，尚未发布公开安装包，也未收录于上述索引。[国服构建](BUILDING.md)默认跟随所选来源的稳定版，当前目标为 Dalamud API 15。构建通过不代表已完成游戏内验证或兼容其他宿主。正式支持范围以发布说明为准。
+当前项目正在进行首个公开版本的验证与发布；安装包和国服索引以发布流程完成后的发布说明为准。[国服构建](BUILDING.md)默认跟随所选来源的稳定版，当前目标为 Dalamud API 15。构建通过不代表已完成游戏内验证或兼容其他宿主。正式支持范围以发布说明为准。
 
 ## 使用说明
 
