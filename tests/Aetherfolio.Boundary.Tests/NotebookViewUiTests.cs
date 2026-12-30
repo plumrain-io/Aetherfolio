@@ -182,7 +182,7 @@ static class NotebookViewUiTests
             });
             var filter = new RecipeViewFilter("灵银", 0b10000001, 30, 70, RecipeProgressFilter.Craftable, RecipeKind.Expert,
                 false, false, RecipeSort.ItemLevel, "材料", new(4, "装备", true), 10,
-                Notebook: RecipeNotebookFilter.Special, IngredientText: "灵银矿");
+                Notebook: RecipeNotebookFilter.Special, IngredientText: "灵银矿", SpecialSection: new(2, 1045));
             parts.OpenNotebookViews(1).Save(new()
             {
                 Recipes = filter,

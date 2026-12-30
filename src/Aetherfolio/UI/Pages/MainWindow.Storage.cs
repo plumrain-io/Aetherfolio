@@ -341,10 +341,10 @@ public sealed partial class MainWindow
         {
             if (ImGui.Button(Label("storage.previousMatch", "storage.match.previous")))
                 storageMatches.Move(-1);
-            ImGui.SameLine();
+            ActionFlow.Next(T("storage.nextMatch"));
             if (ImGui.Button(Label("storage.nextMatch", "storage.match.next")))
                 storageMatches.Move(1);
-            ImGui.SameLine();
+            ActionFlow.Next(T("storage.locateMatch"));
             if (ImGui.Button(Label("storage.locateMatch", "storage.match.locate")))
                 storageMatches.Locate();
         }
@@ -353,12 +353,13 @@ public sealed partial class MainWindow
             if (!canNavigate)
                 ImGui.EndDisabled();
         }
-        ImGui.SameLine();
-        ImGui.TextUnformatted(T("storage.matchCount", new
+        var matchCountLabel = T("storage.matchCount", new
         {
             current = storageMatches.Index + 1,
             total = storageMatches.Targets.Count
-        }));
+        });
+        ActionFlow.Next(matchCountLabel);
+        ImGui.TextUnformatted(matchCountLabel);
         if (ImGui.IsItemHovered())
             Theme.Tooltip(T("storage.matchHint"));
         height = Math.Max(1, height - (ImGui.GetCursorPosY() - headerStart));

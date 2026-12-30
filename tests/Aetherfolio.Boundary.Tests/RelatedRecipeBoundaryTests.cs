@@ -59,10 +59,11 @@ static class RelatedRecipeBoundaryTests
                 state.Navigate(WorkspacePage.Inventory);
                 state.BrowseRecipes(new(Text: "[", CraftTypes: new HashSet<uint>(), MinLevel: 90,
                     MaxLevel: 99, Progress: RecipeProgressFilter.Locked, Kind: RecipeKind.Expert,
-                    OutputItems: new HashSet<uint> { 999 }, IncludeUnknown: false, Tag: "old"));
+                    OutputItems: new HashSet<uint> { 999 }, IncludeUnknown: false, Tag: "old",
+                    Notebook: RecipeNotebookFilter.Special, SpecialSection: new(2, 1045)));
                 Check(state.SearchRecipesForItem(20));
                 Check(state.Page == WorkspacePage.Goals && state.RecipeOutputFilterItemId == 20);
-                Check(state.RecipeQuery.Notebook == RecipeNotebookFilter.All);
+                Check(state.RecipeQuery.Notebook == RecipeNotebookFilter.All && state.RecipeQuery.SpecialSection is null);
                 Check(state.RecipeQuery.Text == "" && state.RecipeQuery.Tag == "" && state.RecipeQuery.CraftTypes is null
                     && state.RecipeQuery.MinLevel is null && state.RecipeQuery.Kind is null && state.RecipeQuery.OutputType is null);
                 state.SetRecipeBrowserActive(true);

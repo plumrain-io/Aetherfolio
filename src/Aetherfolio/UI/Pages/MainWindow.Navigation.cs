@@ -280,7 +280,7 @@ public sealed partial class MainWindow
             Theme.Wrapped(T("browse.resolveDraftFirst"), color: Theme.Warning);
             if (Button("common.save", "management.savePolicyDraft"))
                 state.SavePolicy();
-            ImGui.SameLine();
+            ActionFlow.Next(T("browse.discardDraft"));
             if (Button("browse.discardDraft", "management.discardPolicyDraft"))
                 state.LoadPolicy();
         }

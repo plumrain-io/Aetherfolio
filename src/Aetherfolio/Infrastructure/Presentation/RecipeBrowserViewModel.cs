@@ -21,6 +21,7 @@ public sealed class RecipeBrowserViewModel
     public readonly HashSet<uint> Checked = [];
     public bool IncludeUnknown = true;
     public int Notebook = (int)RecipeNotebookFilter.General;
+    public RecipeSpecialFilter? SpecialSection;
     public ItemTypeFilter OutputType = new();
     public string IngredientText = "";
     public long IngredientRevision;
@@ -60,6 +61,7 @@ public sealed class RecipeBrowserViewModel
         CraftTypes.Clear();
         Checked.Clear();
         Notebook = (int)RecipeNotebookFilter.General;
+        SpecialSection = null;
         OutputType = new();
         IngredientRevision++;
         Initialized = JobsInitialized = false;

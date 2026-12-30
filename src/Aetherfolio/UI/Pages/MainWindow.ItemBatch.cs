@@ -38,13 +38,13 @@ public sealed partial class MainWindow
         if (!itemBatchMode)
             return;
         var candidates = VisibleBatchCandidates();
-        ImGui.SameLine();
+        ActionFlow.Next(T("batch.selectPage"));
         ImGui.BeginDisabled(state.ItemsBusy || state.ItemBrowseFailed || state.ItemBatchPreview is not null);
         try
         {
             if (Button("batch.selectPage", "items.batch.selectPage"))
                 candidates.SelectAll(batchItems);
-            ImGui.SameLine();
+            ActionFlow.Next(T("batch.clear"));
             if (Button("batch.clear", "items.batch.clear"))
                 candidates.Clear(batchItems);
         }
@@ -52,15 +52,17 @@ public sealed partial class MainWindow
         {
             ImGui.EndDisabled();
         }
-        ImGui.SameLine();
         var count = candidates.Items.Count(x => batchItems.Contains(x.Key));
-        ImGui.TextUnformatted(T("batch.selected", new
+        var selectedLabel = T("batch.selected", new
         {
             count,
             hidden = batchItems.Count - count
-        }));
+        });
+        ActionFlow.Next(selectedLabel);
+        ImGui.TextUnformatted(selectedLabel);
         if (ImGui.IsItemHovered())
             Theme.Tooltip(T("batch.scopeHint"));
+        ActionFlow.Next(T("retainer.withdraw.list.addSelected"));
         ImGui.BeginDisabled(!state.CanEditRetainerWithdrawalList || count == 0 || state.ItemsBusy || state.ItemBrowseFailed);
         try
         {
@@ -138,7 +140,7 @@ public sealed partial class MainWindow
                 {
                     ImGui.EndDisabled();
                 }
-                ImGui.SameLine();
+                ActionFlow.Next(T("batch.edit"));
                 if (Button("batch.edit", "items.batch.edit"))
                     state.CancelItemBatch();
                 foreach (var row in preview.Rows)

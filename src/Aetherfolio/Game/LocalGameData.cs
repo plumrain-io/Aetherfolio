@@ -30,6 +30,10 @@ public sealed record RecipeFact(uint Id, ItemFact Output, uint CraftType, string
     {
         get; init;
     }
+    public RecipeSpecialSection? SpecialSection
+    {
+        get; init;
+    }
     public string NotebookName
     {
         get; init;
@@ -592,6 +596,12 @@ public sealed partial class LocalGameData(IDataManager data, IPlayerState player
         var types = new Dictionary<(uint Category, bool Equippable), ItemTypeFacts>();
         var ingredientNames = new Dictionary<uint, string>();
         var secretRecipeBookNames = new Dictionary<uint, string>();
+        // 二级分类是可选的静态信息，缺表时仍可浏览整个特殊配方分类。
+        var special = new RecipeSpecialIndex();
+        ExceptionBoundary.Run("recipes.notebook.divisions",
+            () => special.ReadDivisions(data.GetExcelSheet<NotebookDivision>()), (key, ex) => trace.Fault(key, ex));
+        ExceptionBoundary.Run("recipes.notebook.cosmic",
+            () => special.ReadCosmicRecipes(data.GetExcelSheet<WKSMissionRecipe>()), (key, ex) => trace.Fault(key, ex));
         var items = data.GetExcelSheet<Item>();
         return data.GetExcelSheet<GameRecipe>()
             .Select(x =>
@@ -615,6 +625,8 @@ public sealed partial class LocalGameData(IDataManager data, IPlayerState player
                 var kind = RecipeKindFor(x);
                 var candidate = IsFirstCraftCandidate(x);
                 var secretRecipeBookId = x.SecretRecipeBook.RowId;
+                var notebook = RecipeNotebookCategoryReader.Read(
+                    x.RecipeNotebookList.RowId, secretRecipeBookId, x.RecipeNotebookList.IsValid);
                 var secretRecipeBookName = "";
                 if (secretRecipeBookId != 0 && x.SecretRecipeBook.IsValid)
                 {
@@ -646,8 +658,9 @@ public sealed partial class LocalGameData(IDataManager data, IPlayerState player
                         }
                         return name;
                     }).Where(name => name.Length > 0).Distinct(StringComparer.Ordinal).ToArray()),
-                    NotebookCategory = RecipeNotebookCategoryReader.Read(
-                        x.RecipeNotebookList.RowId, secretRecipeBookId, x.RecipeNotebookList.IsValid),
+                    NotebookCategory = notebook,
+                    SpecialSection = notebook == RecipeNotebookCategory.Special
+                        ? special.Find(x.RowId, x.RecipeNotebookList.RowId, x.CraftType.RowId) : null,
                     NotebookName = secretRecipeBookName
                 };
             })

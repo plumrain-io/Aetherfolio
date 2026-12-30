@@ -51,6 +51,7 @@ public sealed partial class Workspace
             OutputType = recipe.OutputType,
             IngredientNames = recipe.IngredientNames,
             NotebookCategory = recipe.NotebookCategory,
+            SpecialSection = recipe.SpecialSection?.Key,
             NotebookName = recipe.NotebookName
         }).ToArray();
     }

@@ -762,7 +762,7 @@ public sealed partial class MainWindow : WorkspaceWindow, IDisposable
             Theme.Wrapped(T(launcherError), color: Theme.Warning);
         if (showLauncher)
         {
-            ImGui.SameLine();
+            ActionFlow.Next(T("launcher.reset"));
             if (ImGui.Button(Label("launcher.reset", "settings.launcher.reset")))
                 state.ResetFloatingLauncherPosition();
         }
@@ -867,7 +867,7 @@ public sealed partial class MainWindow : WorkspaceWindow, IDisposable
             Theme.Wrapped(T("browse.resolveDraftFirst"), color: Theme.Warning);
             if (Button("common.save", "settings.savePolicyDraft"))
                 state.SavePolicy();
-            ImGui.SameLine();
+            ActionFlow.Next(T("browse.discardDraft"));
             if (Button("browse.discardDraft", "settings.discardPolicyDraft"))
                 state.LoadPolicy();
         }

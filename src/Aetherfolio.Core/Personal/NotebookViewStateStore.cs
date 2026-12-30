@@ -6,7 +6,8 @@ namespace Aetherfolio.Core;
 public sealed record RecipeViewFilter(string Text = "", byte CraftJobs = byte.MaxValue, int MinLevel = 1, int MaxLevel = 100,
     RecipeProgressFilter Progress = RecipeProgressFilter.Uncrafted, RecipeKind? Kind = null, bool IncludeUnknown = true,
     bool UseRegex = true, RecipeSort Sort = RecipeSort.Level, string Tag = "", ItemTypeFilter? OutputType = null,
-    uint? OutputItemId = null, RecipeNotebookFilter Notebook = RecipeNotebookFilter.General, string IngredientText = "")
+    uint? OutputItemId = null, RecipeNotebookFilter Notebook = RecipeNotebookFilter.General, string IngredientText = "",
+    RecipeSpecialFilter? SpecialSection = null)
 {
     public RecipeBrowserQuery ToQuery(PersonalData personal)
     {
@@ -22,7 +23,8 @@ public sealed record RecipeViewFilter(string Text = "", byte CraftJobs = byte.Ma
         }
         return new(Text, Enumerable.Range(0, 8).Where(job => (CraftJobs & (1 << job)) != 0).Select(job => (uint)job).ToFrozenSet(),
             MinLevel, MaxLevel, Progress, Kind, outputs?.ToFrozenSet(), IncludeUnknown, UseRegex, Sort,
-            Tag: Tag, OutputType: OutputType, Notebook: Notebook);
+            Tag: Tag, OutputType: OutputType, Notebook: Notebook,
+            SpecialSection: Notebook == RecipeNotebookFilter.Special ? SpecialSection : null);
     }
 }
 
@@ -62,6 +64,8 @@ public sealed class NotebookViewStateStore
             || !Text(recipe.Text, 512) || !Text(recipe.Tag, 64) || !Text(recipe.IngredientText, 256)
             || !Range(recipe.MinLevel, recipe.MaxLevel)
             || !Enum.IsDefined(recipe.Progress) || !Enum.IsDefined(recipe.Sort) || !Enum.IsDefined(recipe.Notebook)
+            || recipe.SpecialSection is { } section && (recipe.Notebook != RecipeNotebookFilter.Special
+                || section.CategoryId == 0 || section.DivisionId == 0)
             || recipe.Kind is { } kind && !Enum.IsDefined(kind)
             || recipe.OutputItemId == 0 || recipe.OutputType is { } type && !Text(type.Category, 256)
             || !Text(gathering.Text, 128) || !Range(gathering.MinLevel, gathering.MaxLevel)

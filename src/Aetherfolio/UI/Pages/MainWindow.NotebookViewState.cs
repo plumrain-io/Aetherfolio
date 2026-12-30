@@ -29,6 +29,7 @@ public sealed partial class MainWindow
         recipePage.MaximumLevel = recipe.MaxLevel;
         recipePage.IncludeUnknown = recipe.IncludeUnknown;
         recipePage.Notebook = (int)recipe.Notebook;
+        recipePage.SpecialSection = recipe.SpecialSection;
         recipePage.Sort = (int)recipe.Sort;
         recipePage.OutputType = recipe.OutputType ?? new();
         recipePage.CraftTypes.Clear();
@@ -95,7 +96,7 @@ public sealed partial class MainWindow
         return new(recipePage.Text, jobs, recipePage.MinimumLevel, recipePage.MaximumLevel,
             (RecipeProgressFilter)recipePage.Progress, recipePage.Kind == 0 ? null : (RecipeKind)(recipePage.Kind - 1),
             recipePage.IncludeUnknown, recipePage.Regex, (RecipeSort)recipePage.Sort, recipePage.Tag, recipePage.OutputType, state.RecipeOutputFilterItemId,
-            (RecipeNotebookFilter)recipePage.Notebook, recipePage.IngredientText);
+            (RecipeNotebookFilter)recipePage.Notebook, recipePage.IngredientText, recipePage.SpecialSection);
     }
 
     private void ApplyGatheringJobOptions(GatheringJobMask jobs)

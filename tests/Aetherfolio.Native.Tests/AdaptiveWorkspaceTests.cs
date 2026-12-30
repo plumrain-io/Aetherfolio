@@ -1,4 +1,6 @@
 using Aetherfolio.Core;
+using Aetherfolio.Game;
+using Aetherfolio.Infrastructure;
 using Aetherfolio.UI;
 
 using Dalamud.Bindings.ImGui;
@@ -24,6 +26,56 @@ internal static class AdaptiveWorkspaceTests
                 Check(WorkspaceLayout.NavigationWidth(1500 * scale, 290 * scale, 700 * scale, scale) == 290 * scale);
             }
         });
+        test("Recipe notebook tree arrows expand without changing selection; names select the exact scope", () => WithContext(() =>
+        {
+            var text = new TextLocalizer(UiText.LoadAll());
+            var tree = new RecipeNotebookPicker();
+            var furniture = new RecipeSpecialSection(new(2, 1045), "Housing", "Furniture", 2);
+            tree.SetSections([null, furniture, furniture, RecipeSpecialSection.Cosmic]);
+            var io = ImGui.GetIO();
+            var start = System.Numerics.Vector2.Zero;
+            float line = 0, indent = 0;
+            (RecipeNotebookFilter Notebook, RecipeSpecialFilter? Section)? Frame()
+            {
+                ImGui.NewFrame();
+                ImGui.SetNextWindowSize(new(440, 420), ImGuiCond.Always);
+                ImGui.Begin("notebook options", ImGuiWindowFlags.NoSavedSettings);
+                try
+                {
+                    start = ImGui.GetCursorScreenPos();
+                    line = ImGui.GetTextLineHeightWithSpacing();
+                    indent = ImGui.GetStyle().IndentSpacing;
+                    return tree.DrawOptions(text, RecipeNotebookFilter.All, null);
+                }
+                finally
+                {
+                    ImGui.End();
+                    ImGui.Render();
+                }
+            }
+            (RecipeNotebookFilter Notebook, RecipeSpecialFilter? Section)? Click(int row, float offset)
+            {
+                io.AddMousePosEvent(start.X + offset, start.Y + line * row + 5);
+                Frame();
+                io.AddMouseButtonEvent(0, true);
+                var result = Frame();
+                io.AddMouseButtonEvent(0, false);
+                Frame();
+                return result;
+            }
+            Frame();
+            Check(Click(3, 5) is null);
+            Check(Click(4, indent + 5) is null);
+            Check(Click(5, 120) == (RecipeNotebookFilter.Special, furniture.Key));
+            Check(Click(4, 120) == (RecipeNotebookFilter.Special, new RecipeSpecialFilter(2)));
+            Check(Click(3, 120) is { Notebook: RecipeNotebookFilter.Special, Section: null });
+            Check(Click(6, 120) == (RecipeNotebookFilter.Special, RecipeSpecialSection.Cosmic.Key));
+            Check(Click(7, 120) is { Notebook: RecipeNotebookFilter.Master, Section: null });
+            Check(tree.Preview(text, RecipeNotebookFilter.Special, furniture.Key) == "Housing / Furniture");
+            Check(tree.Preview(text, RecipeNotebookFilter.Special, new(2)) == "Housing");
+            Check(text.SetLocale("en-US"));
+            Check(tree.Preview(text, RecipeNotebookFilter.Special, RecipeSpecialSection.Cosmic.Key) == "Cosmic Exploration");
+        }));
         test("Item quantity presentation distinguishes HQ applicability unknown and confirmed zero", () =>
         {
             var nq = Row(false, false, 8812);

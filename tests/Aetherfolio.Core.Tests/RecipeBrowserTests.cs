@@ -64,6 +64,49 @@ static class RecipeBrowserTests
                 Notebook = RecipeNotebookFilter.LevelBased
             }).Rows.Single() == secondary);
         });
+        test("Special recipe categories include their children and intersect job and progress without leaking unrelated rows", () =>
+        {
+            var furniture = Rows[0] with
+            {
+                NotebookCategory = RecipeNotebookCategory.Special,
+                SpecialSection = new(2, 1045)
+            };
+            var rows = new[]
+            {
+                furniture,
+                furniture with { RecipeId = 201, CraftType = 1 },
+                furniture with { RecipeId = 202, Progress = GoalProgress.Complete },
+                furniture with { RecipeId = 203, SpecialSection = new(2, 1046) },
+                furniture with { RecipeId = 204, SpecialSection = new(7, 1025) },
+                furniture with { RecipeId = 205, SpecialSection = null },
+                furniture with { RecipeId = 206, NotebookCategory = RecipeNotebookCategory.Master }
+            };
+            var query = new RecipeBrowserQuery(Progress: RecipeProgressFilter.Any, Notebook: RecipeNotebookFilter.Special);
+            Check(RecipeBrowser.Query(rows, query).Total == 6);
+            var category = query with
+            {
+                SpecialSection = new(2)
+            };
+            Check(RecipeBrowser.Query(rows, category).Total == 4);
+            var division = category with
+            {
+                SpecialSection = new(2, 1045)
+            };
+            Check(RecipeBrowser.Query(rows, division).Total == 3);
+            Check(RecipeBrowser.Query(rows, division with
+            {
+                CraftTypes = new HashSet<uint> { 0 },
+                Progress = RecipeProgressFilter.Craftable
+            }).Rows.Single() == furniture);
+            Check(RecipeBrowser.Query(rows, division with
+            {
+                SpecialSection = new(7, 1045)
+            }).Total == 0);
+            Check(RecipeBrowser.Query(rows, division with
+            {
+                Notebook = RecipeNotebookFilter.All
+            }).Total == rows.Length);
+        });
         test("Recipe native section filter intersects exact product jobs and completion filters", () =>
         {
             var rows = new[]

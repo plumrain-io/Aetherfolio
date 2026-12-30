@@ -26,7 +26,7 @@ public sealed partial class MainWindow
             Theme.Wrapped(T("maintenance.confirmHint"), color: Theme.Warning);
             if (Button("maintenance.confirm", "maintenance.confirm"))
                 state.ConfirmInventoryCacheReset();
-            ImGui.SameLine();
+            ActionFlow.Next(T("common.cancel"));
             if (Button("common.cancel", "maintenance.cancel"))
                 state.CancelInventoryCacheReset();
         }

@@ -45,6 +45,7 @@
     <Compile Include="../../src/Aetherfolio/UI/Components/ItemTablePresentation.cs" Link="ItemTablePresentation.cs" />
     <Compile Include="../../src/Aetherfolio/UI/Components/RetainerVentureLayout.cs" Link="RetainerVentureLayout.cs" />
     <Compile Include="../../src/Aetherfolio/UI/Components/ItemNameGesture.cs" Link="ItemNameGesture.cs" />
+    <Compile Include="../../src/Aetherfolio/UI/Components/RecipeNotebookPicker.cs" Link="RecipeNotebookPicker.cs" />
     <Compile Include="../../src/Aetherfolio/UI/Components/TextChoice.cs" Link="TextChoice.cs" />
     <Compile Include="../../src/Aetherfolio/UI/Components/ActionFlow.cs" Link="ActionFlow.cs" />
     <Compile Include="../../src/Aetherfolio/UI/Components/SettingsAbout.cs" Link="SettingsAbout.cs" />

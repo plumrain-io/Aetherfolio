@@ -562,7 +562,7 @@ public sealed partial class MainWindow
             state.SelectAchievementView(null);
             return;
         }
-        ImGui.SameLine();
+        ActionFlow.Next(T("achievement.copyLocator"));
         if (Button("achievement.copyLocator", "achievement.locator.copy"))
         {
             ImGui.SetClipboardText(row.Kind.Name + " / " + row.Category.Name + " / " + row.Name);

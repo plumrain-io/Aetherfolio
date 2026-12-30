@@ -77,6 +77,23 @@ static class NotebookViewStateTests
                 Check(query.CraftTypes!.SetEquals(Enumerable.Range(0, 8).Where(x => (mask & (1 << x)) != 0).Select(x => (uint)x)));
             }
         });
+        test("Special notebook selections persist numeric keys and old special views still include every section", () => WithStore((_, store) =>
+        {
+            var recipe = Sample().Recipes with
+            {
+                SpecialSection = new(2, 1045)
+            };
+            store.Save(Sample() with
+            {
+                Recipes = recipe
+            });
+            var restored = store.Load().Filter!.Recipes;
+            Check(restored == recipe && restored.ToQuery(new()).SpecialSection == new RecipeSpecialFilter(2, 1045));
+            var json = JsonNode.Parse(File.ReadAllText(store.FilePath))!;
+            json["filter"]!["recipes"]!.AsObject().Remove("specialSection");
+            File.WriteAllText(store.FilePath, json.ToJsonString());
+            Check(store.Load().Filter!.Recipes == Sample().Recipes);
+        }));
         test("Older saved recipe conditions default to level-based and master sections without losing other filters", () => WithStore((_, store) =>
         {
             store.Save(Sample());
@@ -155,6 +172,8 @@ static class NotebookViewStateTests
                 sample with { Recipes = new(MinLevel: 30, MaxLevel: 20) }, sample with { Recipes = new(Progress: (RecipeProgressFilter)99) },
                 sample with { Recipes = new(Kind: (RecipeKind)99) }, sample with { Recipes = new(Sort: (RecipeSort)99) },
                 sample with { Recipes = new(Notebook: (RecipeNotebookFilter)99) },
+                sample with { Recipes = new(Notebook: RecipeNotebookFilter.All, SpecialSection: new(2)) },
+                sample with { Recipes = new(Notebook: RecipeNotebookFilter.Special, SpecialSection: new(0)) },
                 sample with { Recipes = new(OutputItemId: 0) }, sample with { Recipes = new(OutputType: new(Category: null!)) },
                 sample with { Gathering = new(Text: new('x', 129)) }, sample with { Gathering = new(Map: new(0, 2)) },
                 sample with { RetainerVentureText = new('x', 513) },

@@ -43,6 +43,14 @@ public enum RecipeNotebookCategory
     Master
 }
 
+/// <summary>只按原生分类与分区键匹配；选中分类时包含其下所有分区，不按显示名匹配。</summary>
+public readonly record struct RecipeSpecialFilter(uint CategoryId, uint? DivisionId = null)
+{
+    public bool Matches(RecipeSpecialFilter? section)
+        => section is { } value && value.CategoryId == CategoryId
+            && (!DivisionId.HasValue || value.DivisionId == DivisionId);
+}
+
 public enum RecipeNotebookFilter
 {
     General,
@@ -71,6 +79,10 @@ public sealed record RecipeBrowserRow(uint RecipeId, ItemKey Output, string Name
     {
         get; init;
     }
+    public RecipeSpecialFilter? SpecialSection
+    {
+        get; init;
+    }
     public string NotebookName
     {
         get; init;
@@ -82,7 +94,7 @@ public sealed record RecipeBrowserQuery(string Text = "", IReadOnlySet<uint>? Cr
     int? MinLevel = null, int? MaxLevel = null, RecipeProgressFilter Progress = RecipeProgressFilter.Uncrafted,
     RecipeKind? Kind = null, IReadOnlySet<uint>? OutputItems = null, bool IncludeUnknown = true, bool UseRegex = false,
     RecipeSort Sort = RecipeSort.Level, bool ReverseSort = false, string Tag = "", ItemTypeFilter? OutputType = null,
-    RecipeNotebookFilter Notebook = RecipeNotebookFilter.General);
+    RecipeNotebookFilter Notebook = RecipeNotebookFilter.General, RecipeSpecialFilter? SpecialSection = null);
 
 public sealed record RecipeBrowserResult(IReadOnlyList<RecipeBrowserRow> Rows, int Total);
 
@@ -135,7 +147,8 @@ public static class RecipeBrowser
             cancellationToken.ThrowIfCancellationRequested();
             if (started.Elapsed >= QueryBudget)
                 throw new RecipeQueryException("recipe.queryTimeout");
-            if (!MatchesNotebook(row.NotebookCategory, query.Notebook))
+            if (!MatchesNotebook(row.NotebookCategory, query.Notebook)
+                || query.Notebook == RecipeNotebookFilter.Special && query.SpecialSection is { } section && !section.Matches(row.SpecialSection))
                 continue;
             if (query.CraftTypes is { } craftTypes && !craftTypes.Contains(row.CraftType))
                 continue;

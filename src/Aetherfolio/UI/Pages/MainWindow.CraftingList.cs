@@ -156,11 +156,12 @@ public sealed partial class MainWindow
             }
             if (writeBlock is not null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                 Theme.Tooltip(T(writeBlock));
-            ImGui.SameLine();
-            Theme.Pill(T("craftingList.selected", new
+            var selectedLabel = T("craftingList.selected", new
             {
                 count = state.SelectedCraftingRecipes.Count
-            }), Theme.Accent);
+            });
+            ActionFlow.Next(selectedLabel, Theme.Space(18));
+            Theme.Pill(selectedLabel, Theme.Accent);
         }
         var entries = activeList.Entries;
         if (state.Game.Recipes.Count == 0)

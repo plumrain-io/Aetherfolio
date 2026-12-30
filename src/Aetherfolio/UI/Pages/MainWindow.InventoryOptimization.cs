@@ -567,7 +567,7 @@ public sealed partial class MainWindow
                                 ImGui.TextColored(Theme.Success, T("checklist.inList"));
                                 if (ImGui.IsItemHovered())
                                     Theme.Tooltip(T("checklist.inListHint"));
-                                ImGui.SameLine();
+                                ActionFlow.Next(T("checklist.remove"));
                                 if (Button("checklist.remove", "remove"))
                                     state.OrganizationChecklist.Remove(entry.Id);
                             }

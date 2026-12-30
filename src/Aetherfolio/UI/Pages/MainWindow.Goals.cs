@@ -21,6 +21,7 @@ public sealed partial class MainWindow
     private long selectionSummaryRevision = -1;
     private int selectableRecipeCount, selectedSelectableRecipeCount, selectedFilteredRecipeCount;
     private readonly IntegerRangeDraft recipeLevels = new();
+    private readonly RecipeNotebookPicker recipeNotebooks = new();
     private readonly LocalTableState recipeTable;
     private readonly ItemNameGesture recipeNameGesture = new();
     private bool recipeListNarrow;
@@ -63,6 +64,7 @@ public sealed partial class MainWindow
         {
             recipePage.Initialized = true;
             recipePage.CatalogRevision = state.Game.RecipeCatalogRevision;
+            recipeNotebooks.SetSections(state.Game.Recipes.Select(x => x.SpecialSection));
             recipeJobFilter = JobFilterSelection.Create(JobFilterScope.Crafting,
                 state.Game.Recipes.GroupBy(x => x.CraftType).OrderBy(x => x.Key).Select(x => new JobFilterChoice(x.Key, x.Key + 8)));
             if (!recipePage.JobsInitialized)
@@ -208,12 +210,7 @@ public sealed partial class MainWindow
                 ImGui.TableNextColumn();
                 queryChanged |= DrawRecipeLevelRange();
                 ImGui.TableNextColumn();
-                var notebook = recipePage.Notebook;
-                queryChanged |= ChoiceFilter("goals.notebook", "goals.notebook.filter",
-                    ["goals.notebook.general", "goals.notebook.all", "goals.notebook.levelBased", "goals.notebook.special", "goals.notebook.master"], ref notebook);
-                recipePage.Notebook = Math.Clamp(notebook, 0, (int)RecipeNotebookFilter.Master);
-                if (ImGui.IsItemHovered())
-                    Theme.Tooltip(T("goals.notebookHint"));
+                queryChanged |= recipeNotebooks.Draw(state.Text, ref recipePage.Notebook, ref recipePage.SpecialSection);
                 ImGui.TableNextColumn();
                 var sort = recipePage.Sort;
                 queryChanged |= ChoiceFilter("goals.sort", "goals.sort.filter",
@@ -282,7 +279,7 @@ public sealed partial class MainWindow
         var rows = state.RecipeResults.Rows;
         var selectedCount = state.SelectedCraftingRecipes.Count;
         DrawCraftingListSelector("goals.craftingList");
-        ImGui.SameLine();
+        ActionFlow.Next(T("craftingList.selectFiltered"));
         ImGui.BeginDisabled(rows.Count == 0);
         try
         {
@@ -293,7 +290,7 @@ public sealed partial class MainWindow
         {
             ImGui.EndDisabled();
         }
-        ImGui.SameLine();
+        ActionFlow.Next(T("craftingList.addSelected"));
         ImGui.BeginDisabled(selectedCount == 0 || state.ActiveCraftingList is null);
         try
         {
@@ -310,7 +307,7 @@ public sealed partial class MainWindow
         {
             ImGui.EndDisabled();
         }
-        ImGui.SameLine();
+        ActionFlow.Next(T("craftingList.clearSelection"));
         ImGui.BeginDisabled(selectedCount == 0);
         try
         {
@@ -321,11 +318,12 @@ public sealed partial class MainWindow
         {
             ImGui.EndDisabled();
         }
-        ImGui.SameLine();
-        Theme.Pill(T("craftingList.selected", new
+        var selectedLabel = T("craftingList.selected", new
         {
             count = selectedCount
-        }), Theme.Accent);
+        });
+        ActionFlow.Next(selectedLabel, Theme.Space(18));
+        Theme.Pill(selectedLabel, Theme.Accent);
     }
 
     private RecipeBrowserQuery BuildRecipeQuery()
@@ -369,6 +367,7 @@ public sealed partial class MainWindow
         recipePage.Progress = (int)RecipeProgressFilter.Any;
         recipePage.IncludeUnknown = true;
         recipePage.Notebook = (int)RecipeNotebookFilter.All;
+        recipePage.SpecialSection = null;
         recipePage.Kind = 0;
         recipePage.Sort = 0;
         recipePage.MinimumLevel = 1;
@@ -740,9 +739,8 @@ public sealed partial class MainWindow
         {
             ImGui.EndDisabled();
         }
-        ImGui.SameLine();
+        ActionFlow.Next(T("info.itemLink"));
         DrawItemLinkButton(key, "goals.recipe.link");
-        ImGui.SameLine();
         var progress = recipe.Completion switch
         {
             RecipeCompletion.Complete => GoalProgress.Complete,
@@ -750,10 +748,12 @@ public sealed partial class MainWindow
             RecipeCompletion.Locked => GoalProgress.Locked,
             _ => GoalProgress.Unknown
         };
-        ImGui.TextDisabled(T("goals.recipeCompletion", new
+        var completionLabel = T("goals.recipeCompletion", new
         {
             state = RecipeProgressLabel.Display(state.Text, progress, recipe.NotebookCategory)
-        }));
+        });
+        ActionFlow.Next(completionLabel);
+        ImGui.TextDisabled(completionLabel);
         if (RecipeProgressLabel.Hint(state.Text, progress, recipe.NotebookCategory) is { } progressHint)
             Theme.Wrapped(progressHint, true);
         Theme.Wrapped(T("goals.materialTree"), true);
